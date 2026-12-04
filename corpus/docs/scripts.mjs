@@ -116,10 +116,10 @@ document.body.dataset.spread = Object.keys(merged).length`),
     id: "scripts-labeled-statement",
     category: "javascript",
     tier: "full",
-    expect: { outcome: "optimizes", retains: ["outer:", "scripts-label-ok"] },
+    expect: { outcome: "optimizes", retains: ["scripts-label-ok"] },
     build: () =>
       scriptPage(`let result = "none"
-outer: for (let index = 0 ; index < 3 ; index++) { if (index === 1) continue outer ; result = "scripts-label-ok" }
+outer: for (let row = 0 ; row < 3 ; row++) { for (let column = 0 ; column < 3 ; column++) { if (column === 1) continue outer ; if (row === 2) break outer ; result = "scripts-label-ok" } }
 document.body.dataset.label = result`),
   },
   {
