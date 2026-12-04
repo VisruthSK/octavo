@@ -89,6 +89,18 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - uses: actions/cache/restore@v6
+        with:
+          path: costs-cache
+          key: corpus-costs-none
+          restore-keys: corpus-costs-
+      - if: hashFiles('costs-cache/costs.json') != ''
+        run: cp costs-cache/costs.json corpus/costs.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: costs
+          path: corpus/costs.json
+          retention-days: 3
       - id: plan
         env:
           EVENT: ${{ github.event_name }}
@@ -195,6 +207,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: costs
+          path: corpus
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -333,6 +349,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: costs
+          path: corpus
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -367,3 +387,34 @@ jobs:
           name: linked-report-${{ matrix.shard }}
           path: out/linked/report.md
           if-no-files-found: ignore
+
+  costs:
+    name: Update shard costs
+    needs: [plan, engines]
+    if: needs.engines.result == 'success' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.filter == '.' && !inputs.self && inputs.octavo_args == '' && inputs.engine_browser == 'all' && inputs.engine_shard == 'all'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: engines-report-*
+          path: reports
+      - uses: actions/cache/restore@v6
+        with:
+          path: costs-cache
+          key: corpus-costs-none
+          restore-keys: corpus-costs-
+      - run: |
+          mkdir -p costs-cache
+          [ -f costs-cache/costs.json ] || cp corpus/costs.json costs-cache/costs.json
+          node corpus/refresh-costs.mjs reports --into costs-cache/costs.json
+      - uses: actions/cache/save@v6
+        with:
+          path: costs-cache
+          key: corpus-costs-${{ github.run_id }}
