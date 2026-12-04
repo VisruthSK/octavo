@@ -198,6 +198,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: verify/package-lock.json
       - uses: actions/download-artifact@v8
         with:
           name: octavo-binary
@@ -262,8 +264,8 @@ jobs:
           path: out/engines-*
           if-no-files-found: ignore
 
-  selftest:
-    name: ${{ matrix.browser }} self-test
+  selftest-shards:
+    name: ${{ matrix.browser }} self-test (shard ${{ matrix.shard }})
     needs: plan
     if: needs.plan.outputs.tier != 'select' && (github.event_name != 'workflow_dispatch' || (inputs.filter == '.' && inputs.engine_browser == 'all' && inputs.engine_shard == 'all'))
     runs-on: ubuntu-24.04
@@ -275,10 +277,13 @@ jobs:
       fail-fast: false
       matrix:
         browser: [firefox, webkit]
+        shard: [1, 2, 3, 4]
+        total: [4]
     env:
       HOME: /root
       OCTAVO_BROWSER: ${{ matrix.browser }}
       OCTAVO_PAGES: 2
+      OCTAVO_TEST_SHARD: ${{ matrix.shard }}/${{ matrix.total }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -286,10 +291,25 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: verify/package-lock.json
       - run: npm ci
         working-directory: verify
-      - run: node --test verifier.test.mjs capture-cache.test.mjs
+      - run: node --test verifier.test.mjs capture-cache.test.mjs observe.test.mjs
         working-directory: verify
+
+  selftest:
+    name: ${{ matrix.browser }} self-test
+    needs: [plan, selftest-shards]
+    if: always() && needs.plan.outputs.tier != 'select' && (github.event_name != 'workflow_dispatch' || (inputs.filter == '.' && inputs.engine_browser == 'all' && inputs.engine_shard == 'all'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - run: test "${{ needs.selftest-shards.result }}" = success
 
   linked:
     name: Linked renders (${{ needs.plan.outputs.tier }}, shard ${{ matrix.shard }})
@@ -316,6 +336,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: verify/package-lock.json
       - uses: actions/download-artifact@v8
         with:
           name: octavo-binary

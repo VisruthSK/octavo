@@ -1,4 +1,4 @@
-import test, { after } from "node:test";
+import { after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,12 +6,13 @@ import { join } from "node:path";
 import { closeBrowser, verify, withTimeout } from "./verify.mjs";
 import { checksOf, engine, engineNames, launch } from "./engines/index.mjs";
 import { focus } from "./engines/pointer.mjs";
+import { sharded } from "./shard.mjs";
 
 after(closeBrowser);
 
 const directory = mkdtempSync(join(tmpdir(), "octavo-verifier-"));
 
-test("a page that never settles times out and is closed", async () => {
+sharded("a page that never settles times out and is closed", async () => {
   let closed = false;
   await assert.rejects(
     withTimeout(() => new Promise(() => {}), 1, async () => { closed = true; }),
@@ -53,15 +54,15 @@ const scenariosFailing = async (original, changed, only) =>
     .filter(({ issues }) => issues.length)
     .map(({ scenario }) => scenario);
 
-test("an identical copy passes every scenario", async () => {
+sharded("an identical copy passes every scenario", async () => {
   assert.deepEqual(await scenariosFailing(page(base), page(base)), []);
 });
 
-test(`the self-test runs in ${engine.label}`, () => {
+sharded(`the self-test runs in ${engine.label}`, () => {
   assert.ok(engineNames.includes(engine.name));
 });
 
-test("every forced state is applied on every engine", async () => {
+sharded("every forced state is applied on every engine", async () => {
   const report = await verify(write("original", page(base)), write("changed", page(base)));
   for (const { scenario, checks } of report) {
     if (scenario === "motion" || scenario === "no-js") continue;
@@ -69,7 +70,7 @@ test("every forced state is applied on every engine", async () => {
   }
 });
 
-test("active state is checked on a target below the initial viewport", async () => {
+sharded("active state is checked on a target below the initial viewport", async () => {
   const scrolled = page("button:active{color:red}", '<div style="height:1400px"></div><button>Press</button>');
   const report = await verify(write("scrolled-original", scrolled), write("scrolled-optimized", scrolled), { only: ["desktop-light"] });
   assert.equal(report[0].checks.active, report[0].checks.elements);
@@ -114,25 +115,25 @@ const reducedCase = ([name, change]) => {
   return [name, original, page(change(base))];
 };
 
-test("reduced scenario sets preserve every serve-set proof outside explicit exclusions", async () => {
-  const problems = await Promise.all(
-    breakages.map(reducedCase).map(async ([name, original, optimized], at) => {
-      const originalFile = write(`reduced-${at}-original`, original);
-      const changedFile = write(`reduced-${at}-changed`, optimized);
-      if (reducedExclusions[name]) {
-        const [scenario, reason] = reducedExclusions[name];
-        const serve = failingScenarios(await verify(originalFile, changedFile, { only: [scenario] }));
-        return serve.includes(scenario) ? [] : [`${name} was not caught by its listed exclusion: ${reason}`];
-      }
-      const missed = [];
-      for (const level of ["portable", "archive"]) {
-        if (!failingScenarios(await verify(originalFile, changedFile, { level })).length) missed.push(`${name} escaped ${level}`);
-      }
-      return missed;
-    }),
-  );
-  assert.deepEqual(problems.flat(), []);
-});
+for (const [at, breakage] of breakages.entries()) {
+  const name = breakage[0];
+  sharded(`reduced scenario sets preserve the serve-set proof for ${name} outside explicit exclusions`, async () => {
+    const [, original, optimized] = reducedCase(breakage);
+    const originalFile = write(`reduced-${at}-original`, original);
+    const changedFile = write(`reduced-${at}-changed`, optimized);
+    if (reducedExclusions[name]) {
+      const [scenario, reason] = reducedExclusions[name];
+      const serve = failingScenarios(await verify(originalFile, changedFile, { only: [scenario] }));
+      assert.ok(serve.includes(scenario), `${name} was not caught by its listed exclusion: ${reason}`);
+      return;
+    }
+    const missed = [];
+    for (const level of ["portable", "archive"]) {
+      if (!failingScenarios(await verify(originalFile, changedFile, { level })).length) missed.push(`${name} escaped ${level}`);
+    }
+    assert.deepEqual(missed, []);
+  });
+}
 
 const loaderBreakages = [
   ["blob corrupted", "window.target.textContent='restored'", "window.target.textContent='corrupted'"],
@@ -141,48 +142,45 @@ const loaderBreakages = [
   ["deferred script moved", "window.ready=true;window.target.textContent='ready'", "window.target.textContent=window.ready?'ready':'early';window.ready=true"],
 ];
 
-test("portable and archive scenarios catch loader restoration breakages", async () => {
-  const shell = (script) => page("body{margin:8px}", `<h1 id="target">initial</h1><script>window.target=document.getElementById('target');window.order=[];${script}</script>`);
-  const escaped = await Promise.all(
-    loaderBreakages.flatMap(([name, expected, changed], at) =>
-      ["portable", "archive"].map(async (level) => {
-        const originalFile = write(`loader-${at}-${level}-original`, shell(expected));
-        const changedFile = write(`loader-${at}-${level}-changed`, shell(changed));
-        const found = failingScenarios(await verify(originalFile, changedFile, { level }));
-        return found.length ? [] : [`${name} escaped ${level}`];
-      }),
-    ),
-  );
-  assert.deepEqual(escaped.flat(), []);
-});
+const loaderShell = (script) => page("body{margin:8px}", `<h1 id="target">initial</h1><script>window.target=document.getElementById('target');window.order=[];${script}</script>`);
+
+for (const [at, [name, expected, changed]] of loaderBreakages.entries()) {
+  for (const level of ["portable", "archive"]) {
+    sharded(`the ${level} scenarios catch the loader restoration breakage: ${name}`, async () => {
+      const originalFile = write(`loader-${at}-${level}-original`, loaderShell(expected));
+      const changedFile = write(`loader-${at}-${level}-changed`, loaderShell(changed));
+      assert.ok(failingScenarios(await verify(originalFile, changedFile, { level })).length, `${name} escaped ${level}`);
+    });
+  }
+}
 
 const caughtByDedicatedTests = new Set(["a changed text node", "a hundredth-pixel layout change"]);
 
 for (const [name, change, expected] of breakages.filter(([name]) => !caughtByDedicatedTests.has(name))) {
-  test(`${name} is caught in ${expected}`, async () => {
+  sharded(`${name} is caught in ${expected}`, async () => {
     const failing = await scenariosFailing(page(base), page(change(base)), [expected]);
     assert.ok(failing.includes(expected), `${failing}`);
   });
 }
 
-test("a changed text node is caught", async () => {
+sharded("a changed text node is caught", async () => {
   const failing = await scenariosFailing(page(base), page(base, "<h1>Title!</h1>"), ["desktop-light"]);
   assert.ok(failing.includes("desktop-light"), `${failing}`);
 });
 
-test("a changed layout by a hundredth of a pixel is caught", async () => {
+sharded("a changed layout by a hundredth of a pixel is caught", async () => {
   const failing = await scenariosFailing(page(base + ".t{width:100.00px}", "<div class=t>x</div>"), page(base + ".t{width:100.02px}", "<div class=t>x</div>"));
   assert.ok(failing.length > 0);
 });
 
-test("a script moved from the head into the body is not a difference", async () => {
+sharded("a script moved from the head into the body is not a difference", async () => {
   const script = "<script>window.ready = true</script>";
   const original = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>t</title><style>${base}</style>${script}</head><body><h1>Title</h1></body></html>`;
   const moved = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>t</title><style>${base}</style></head><body><h1>Title</h1>${script}</body></html>`;
   assert.deepEqual(await scenariosFailing(original, moved), []);
 });
 
-test("a dropped hover rule on a page with only a link is reported", async () => {
+sharded("a dropped hover rule on a page with only a link is reported", async () => {
   const original = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>t</title><style>a{color:rgb(0,0,200)}a:hover{color:rgb(200,0,0)}</style></head><body><a href="#x">link</a></body></html>';
   const changed = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>t</title><style>a{color:rgb(0,0,200)}</style></head><body><a href="#x">link</a></body></html>';
   const failing = (await verify(write("link-hover-original", original), write("link-hover-changed", changed), { only: ["desktop-light"] }))
@@ -191,7 +189,7 @@ test("a dropped hover rule on a page with only a link is reported", async () => 
   assert.ok(failing.includes("desktop-light"), `${failing}`);
 });
 
-test("a long-lived connection does not stall verification after settling", async () => {
+sharded("a long-lived connection does not stall verification after settling", async () => {
   const hanging = page(
     base,
     '<h1>Long</h1><script>fetch("http://127.0.0.1:1948/stream").catch(() => {});</script>',
@@ -202,7 +200,7 @@ test("a long-lived connection does not stall verification after settling", async
   assert.ok(Date.now() - started < 8000, `verification took ${Date.now() - started} ms`);
 });
 
-test("element with tabindex=-1 reaches the fallback and ends focused with no Tab presses counted", async () => {
+sharded("element with tabindex=-1 reaches the fallback and ends focused with no Tab presses counted", async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -225,7 +223,7 @@ test("element with tabindex=-1 reaches the fallback and ends focused with no Tab
   }
 });
 
-test("a page with 3 tabbables never presses more than 5 times", async () => {
+sharded("a page with 3 tabbables never presses more than 5 times", async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -246,7 +244,7 @@ test("a page with 3 tabbables never presses more than 5 times", async () => {
   }
 });
 
-test("unchanged result for an element that Tab can reach", async () => {
+sharded("unchanged result for an element that Tab can reach", async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage();

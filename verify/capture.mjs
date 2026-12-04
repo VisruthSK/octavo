@@ -159,6 +159,13 @@ async function fingerprints({ lossy, linked }) {
 }
 
 function observe({ lossy, probe, motion, linked, prints = [], placeholderStyle = true, scrollbarPseudo }) {
+  let entries;
+  const entriesOf = (style) => {
+    entries ??= [...style]
+      .filter((name) => !name.startsWith("--") && name !== "width" && name !== "height")
+      .map((name) => ({ name, position: name.startsWith("background-position"), box: /^-[a-z]+-box-/.test(name) }));
+    return entries;
+  };
   const describe = (element, pseudo, baseStyle) => {
     const style = baseStyle ?? getComputedStyle(element, pseudo);
     if ((pseudo === "::before" || pseudo === "::after") && style.content === "none") return "";
@@ -166,12 +173,9 @@ function observe({ lossy, probe, motion, linked, prints = [], placeholderStyle =
     const legacyBox = style.display.includes("box");
     const prefix = pseudo ?? "";
     let text = "";
-    for (const name of style) {
-      if (name.startsWith("--")) continue;
-      if (["width", "height"].includes(name)) continue;
-      const position = name.startsWith("background-position");
+    for (const { name, position, box } of entriesOf(style)) {
       if (noImage && position) continue;
-      if (!legacyBox && /^-[a-z]+-box-/.test(name)) continue;
+      if (!legacyBox && box) continue;
       const raw = style.getPropertyValue(name);
       const value = linked ? raw.replace(/url\([^)]*\)/g, "url()") : raw;
       text += `${prefix}${name}:${position ? value.replace(/\b0px\b/g, "0%") : value};`;
@@ -469,18 +473,34 @@ const frames = async (page) => {
 export function trackNetwork(page, requests = [], linked = false) {
   const openRequests = new Set();
   const network = { pending: 0, count: 0, last: 0, openRequests };
+  const waiters = new Set();
+  const wake = () => {
+    for (const waiter of [...waiters]) waiter();
+  };
+  network.next = (within) =>
+    new Promise((done) => {
+      const finish = () => {
+        clearTimeout(timer);
+        waiters.delete(finish);
+        done();
+      };
+      const timer = setTimeout(finish, within);
+      waiters.add(finish);
+    });
   page.on("request", (request) => {
     if (/^(data|blob|about):/.test(request.url())) return;
     network.pending += 1;
     network.count += 1;
     network.last = Date.now();
     openRequests.add(request);
+    wake();
     if (!linked || !request.url().startsWith("http://localhost/")) requests.push(request.url());
   });
   const finished = (request) => {
     if (!openRequests.delete(request)) return;
     network.pending -= 1;
     network.last = Date.now();
+    wake();
   };
   page.on("requestfinished", finished);
   page.on("requestfailed", finished);
@@ -509,7 +529,12 @@ export async function settle(page, { quiet = QUIET, limit = LIMIT, network, long
     if (network) {
       while (Date.now() < deadline) {
         if (isNetworkQuiet()) break;
-        await page.waitForTimeout(50);
+        if (!network.next) {
+          await page.waitForTimeout(50);
+          continue;
+        }
+        const sinceLast = Date.now() - network.last;
+        await network.next(Math.max(1, Math.min(sinceLast < quiet ? quiet - sinceLast : Infinity, deadline - Date.now())));
       }
     }
     const state = await page.evaluate(probe, { javaScriptEnabled: enabled }).catch(() => null);
@@ -559,8 +584,9 @@ export async function settle(page, { quiet = QUIET, limit = LIMIT, network, long
       }
     }
     const changed = await page.evaluate(() => globalThis[Symbol.for("octavo.quiet")]?.changed ?? Date.now()).catch(() => Date.now());
-    if (Date.now() - changed < quiet) {
-      await page.waitForTimeout(25);
+    const remaining = changed + quiet - Date.now();
+    if (remaining > 0) {
+      await page.waitForTimeout(Math.max(1, Math.min(remaining, deadline - Date.now())));
       continue;
     }
     await frames(page);
