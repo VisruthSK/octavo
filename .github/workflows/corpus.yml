@@ -3,22 +3,17 @@ name: Corpus
 on:
   push:
     branches: [main]
-    paths: &paths
+  pull_request:
+    paths:
       - "crates/**"
       - "corpus/**"
       - "verify/**"
       - "Cargo.lock"
       - ".github/workflows/corpus.yml"
+      - ".github/workflows/corpus-gate.yml"
       - ".github/workflows/release.yml"
       - ".github/build-setup.yml"
       - "dist-workspace.toml"
-  pull_request:
-    paths: *paths
-  workflow_call:
-    inputs:
-      plan:
-        type: string
-        required: false
   workflow_dispatch:
     inputs:
       tier:
@@ -60,8 +55,8 @@ on:
         default: ""
 
 concurrency:
-  group: corpus-${{ github.workflow }}-${{ github.event_name }}-${{ inputs.tier || 'auto' }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+  group: corpus-${{ github.workflow }}-${{ github.event_name }}-${{ inputs.tier || 'auto' }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -104,12 +99,11 @@ jobs:
       - id: plan
         env:
           EVENT: ${{ github.event_name }}
-          REF_TYPE: ${{ github.ref_type }}
           REQUESTED: ${{ inputs.tier }}
         run: |
           if [ "$EVENT" = workflow_dispatch ]; then
             tier="$REQUESTED"
-          elif [ "$EVENT" = pull_request ] || { [ "$EVENT" = push ] && [ "$REF_TYPE" = branch ]; }; then
+          elif [ "$EVENT" = pull_request ]; then
             tier=subset
           else
             tier=full

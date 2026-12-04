@@ -91,7 +91,7 @@ jobs:
     secrets: inherit
 
   custom-corpus:
-    uses: ./.github/workflows/corpus.yml
+    uses: ./.github/workflows/corpus-gate.yml
     secrets: inherit
 
   # Build and packages all the platform-specific things
