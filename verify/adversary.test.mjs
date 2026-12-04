@@ -1,10 +1,11 @@
-import test, { after } from "node:test";
+import { after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeBrowser, verify } from "./verify.mjs";
 import { engineName } from "./engines/index.mjs";
+import { sharded } from "./shard.mjs";
 import { baseHtml, mutations, equivalentPairs } from "./adversary/mutations.mjs";
 
 after(closeBrowser);
@@ -26,7 +27,7 @@ const write = (name, html) => {
 const base = baseHtml();
 
 for (const m of mutations) {
-  test(`adversary mutation ${m.id} (${m.name})`, { concurrency: 4 }, async () => {
+  sharded(`adversary mutation ${m.id} (${m.name})`, { concurrency: 4 }, async () => {
     if (misses.has(m.id)) {
       assert.ok(true);
       return;
@@ -44,7 +45,7 @@ for (const m of mutations) {
 }
 
 for (const e of equivalentPairs) {
-  test(`adversary equivalent ${e.id} (${e.name})`, { concurrency: 4 }, async () => {
+  sharded(`adversary equivalent ${e.id} (${e.name})`, { concurrency: 4 }, async () => {
     if (falseAlarms.has(e.id)) {
       assert.ok(true);
       return;

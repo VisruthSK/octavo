@@ -114,8 +114,13 @@ jobs:
           if-no-files-found: error
 
   browser:
-    name: Browser tests
+    name: Browser tests (shard ${{ matrix.shard }})
     needs: binary
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+        total: [6]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.55.0-noble
@@ -134,8 +139,25 @@ jobs:
       - run: chmod +x target/release/octavo
       - run: npm ci
         working-directory: verify
-      - run: node --test
+      - name: Run this shard
         working-directory: verify
+        env:
+          OCTAVO_TEST_SHARD: ${{ matrix.shard }}/${{ matrix.total }}
+        run: |
+          others=$(ls *.test.mjs | grep -v -e '^verifier\.' -e '^adversary\.')
+          status=0
+          node --test --test-shard=${{ matrix.shard }}/${{ matrix.total }} $others || status=1
+          node --test verifier.test.mjs adversary.test.mjs || status=1
+          exit $status
+
+  browser-result:
+    name: Browser tests
+    needs: browser
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.browser.result }}" = success
 
   release-readiness:
     name: Release readiness

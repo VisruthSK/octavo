@@ -1,4 +1,5 @@
-import test, { after } from "node:test";
+import { after } from "node:test";
+import { sharded } from "./shard.mjs";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,7 +27,7 @@ const parts = {
 const key = captureKey(parts);
 const fresh = () => capture(browser, file, scenario, false, { interact: true });
 
-test("a hit equals a fresh capture", async () => {
+sharded("a hit equals a fresh capture", async () => {
   assert.equal(readCapture(key, folder), null);
   const first = await cachedCapture({ key, folder, capture: fresh });
   assert.equal(first.cached, false);
@@ -44,7 +45,7 @@ test("a hit equals a fresh capture", async () => {
   assert.equal(second.result.states[0].screenshot.equals(first.result.states[0].screenshot), true);
 });
 
-test("a changed document, scenario, engine, verifier or interaction misses", () => {
+sharded("a changed document, scenario, engine, verifier or interaction misses", () => {
   assert.notEqual(captureKey({ ...parts, original: Buffer.from(`${html}<!-- x -->`) }), key);
   assert.notEqual(captureKey({ ...parts, scenario: "mobile" }), key);
   assert.notEqual(captureKey({ ...parts, engine: "Browser A 140.0.0.1 stamp=2" }), key);
@@ -53,7 +54,7 @@ test("a changed document, scenario, engine, verifier or interaction misses", () 
   assert.equal(captureKey({ ...parts, original: readFileSync(file) }), key);
 });
 
-test("a changed scenario misses and captures again", async () => {
+sharded("a changed scenario misses and captures again", async () => {
   let calls = 0;
   const changed = captureKey({ ...parts, scenario: "tablet" });
   const outcome = await cachedCapture({
@@ -68,7 +69,7 @@ test("a changed scenario misses and captures again", async () => {
   assert.equal(outcome.cached, false);
 });
 
-test("a corrupted cache file is ignored and recaptured", async () => {
+sharded("a corrupted cache file is ignored and recaptured", async () => {
   const corrupted = join(folder, `${key}.json.br`);
   writeFileSync(corrupted, "not a capture");
   assert.equal(readCapture(key, folder), null);
@@ -86,7 +87,7 @@ test("a corrupted cache file is ignored and recaptured", async () => {
   assert.deepEqual(payloadOf(readCapture(key, folder)), payloadOf(outcome.result));
 });
 
-test("interned styles survive a capture cache round trip", () => {
+sharded("interned styles survive a capture cache round trip", () => {
   const cacheKey = captureKey({ ...parts, scenario: "interned" });
   const state = { label: "load", screenshot: null, styles: [0, 0, 1], styleValues: ["color:red", "color:blue"] };
   const result = { states: [state], errors: [], requests: [], checks: {} };
@@ -94,7 +95,7 @@ test("interned styles survive a capture cache round trip", () => {
   assert.deepEqual(payloadOf(readCapture(cacheKey, folder)), payloadOf(result));
 });
 
-test("invalid interned style indices are rejected and recaptured", async () => {
+sharded("invalid interned style indices are rejected and recaptured", async () => {
   const cacheKey = captureKey({ ...parts, scenario: "invalid-interned" });
   const result = { states: [{ label: "load", screenshot: null, styles: [1], styleValues: ["color:red"] }], errors: [], requests: [], checks: {} };
   writeCapture(cacheKey, result, folder);
@@ -106,7 +107,7 @@ test("invalid interned style indices are rejected and recaptured", async () => {
   assert.deepEqual(payloadOf(readCapture(cacheKey, folder)), payloadOf(recaptured.result));
 });
 
-test("a capture without every screenshot is not cached", async () => {
+sharded("a capture without every screenshot is not cached", async () => {
   const missing = captureKey({ ...parts, scenario: "motion" });
   let calls = 0;
   const degraded = {
@@ -137,7 +138,7 @@ test("a capture without every screenshot is not cached", async () => {
   assert.equal(calls, 2);
 });
 
-test("a capture that never settled is not cached", async () => {
+sharded("a capture that never settled is not cached", async () => {
   const unsettled = captureKey({ ...parts, scenario: "desktop-dark" });
   const state = { label: "load", screenshot: null };
   const result = (settled) => ({ states: [state], errors: [], requests: [], checks: { settled, screenshots: { taken: 0, total: 0, limits: [] } } });
@@ -148,7 +149,7 @@ test("a capture that never settled is not cached", async () => {
   assert.deepEqual(readCapture(unsettled, folder).checks.settled, true);
 });
 
-test("a capture that fetched from the network is not cached", async () => {
+sharded("a capture that fetched from the network is not cached", async () => {
   const remote = join(folder, "remote.html");
   writeFileSync(remote, '<!DOCTYPE html><html><head><meta charset="utf-8"><title>t</title><script src="http://127.0.0.1:65001/x.js"></script></head><body><p>one</p></body></html>');
   const key = captureKey({ ...parts, original: readFileSync(remote) });
@@ -159,7 +160,7 @@ test("a capture that fetched from the network is not cached", async () => {
   assert.deepEqual((await fresh()).requests, ["http://localhost/index.html"]);
 });
 
-test("a linked verification ignores the capture cache", async () => {
+sharded("a linked verification ignores the capture cache", async () => {
   process.env.OCTAVO_PAGES ??= "2";
   const { closeBrowser, verifyLevels } = await import("./verify.mjs");
   try {
@@ -175,7 +176,7 @@ test("a linked verification ignores the capture cache", async () => {
   }
 });
 
-test("a mismatched key in the file is ignored", async () => {
+sharded("a mismatched key in the file is ignored", async () => {
   const other = captureKey({ ...parts, scenario: "print" });
   writeCapture(other, await fresh(), folder);
   writeFileSync(join(folder, `${key}.json.br`), readFileSync(join(folder, `${other}.json.br`)));
@@ -184,7 +185,7 @@ test("a mismatched key in the file is ignored", async () => {
 });
 
 
-test("failed captures cannot pass verification", async () => {
+sharded("failed captures cannot pass verification", async () => {
   const { closeBrowser, verifyLevels } = await import("./verify.mjs");
   try {
     const missing = join(folder, "missing.html");
@@ -196,7 +197,7 @@ test("failed captures cannot pass verification", async () => {
 });
 
 
-test("HTML navigation uses the virtual URL and HTML content type", async () => {
+sharded("HTML navigation uses the virtual URL and HTML content type", async () => {
   const page = await browser.newPage();
   try {
     await loadDocument(page, file);
@@ -210,7 +211,7 @@ test("HTML navigation uses the virtual URL and HTML content type", async () => {
 
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-test("the capture deadline restarts on progress and stops at the total cap", async () => {
+sharded("the capture deadline restarts on progress and stops at the total cap", async () => {
   let closed = 0;
   const context = { close: async () => { closed += 1; } };
   const stalled = captureDeadline(context, 80, () => "stalled", 400);

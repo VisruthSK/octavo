@@ -1,4 +1,4 @@
-import test from "node:test";
+import { sharded } from "./shard.mjs";
 import assert from "node:assert/strict";
 import { engine } from "./engines/index.mjs";
 
@@ -15,7 +15,7 @@ input::placeholder{color:gray}
 <input placeholder="x"><textarea placeholder="y"></textarea>
 <div style="overflow:auto">box</div>`;
 
-test(`${engine.name} every computed style lists the same standard properties in the same order`, async () => {
+sharded(`${engine.name} every computed style lists the same standard properties in the same order`, async () => {
   const browser = await engine.launch();
   try {
     const page = await browser.newPage();
