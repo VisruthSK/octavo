@@ -738,7 +738,11 @@ const layoutSize = async (page) => {
 };
 
 export async function captureScreenshot(page, viewport, onTile = () => {}, javaScriptEnabled = true) {
-  const measure = async () => (await layoutSize(page)) ?? (await documentSize(page));
+  const measure = async () => {
+    const size = await documentSize(page);
+    if (Math.max(viewport.height, size.height) <= MAX_FULL_PAGE_HEIGHT) return size;
+    return (await layoutSize(page)) ?? size;
+  };
   let pageSize = await measure();
   if (Math.max(viewport.height, pageSize.height) > MAX_FULL_PAGE_HEIGHT) {
     await renderWholePage(page);

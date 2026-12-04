@@ -195,27 +195,27 @@ test("a missing screenshot is an issue when either or both captures lack one", (
   }
 });
 
+const pageEvaluator = (size) => async (callback) => {
+  const source = String(callback);
+  if (source.includes("scrollWidth")) return size;
+  if (source.includes("scrollX")) return [0, 0];
+};
+
 test("screenshot errors report both failed capture attempts", async () => {
-  let evaluations = 0;
   const page = {
-    evaluate: async () => {
-      evaluations++;
-      if (evaluations === 1) return { width: 100, height: 100 };
-      if (evaluations === 2 || evaluations === 4) return [0, 0];
-    },
+    evaluate: pageEvaluator({ width: 100, height: 100 }),
     screenshot: async (options) => {
       throw new Error(options.fullPage && !options.clip ? "full page failed" : "tile failed");
     },
   };
-  await assert.rejects(captureScreenshot(page, { width: 100, height: 100 }), /full-page screenshot: full page failed; tiled screenshot: tile failed/);
+  await assert.rejects(captureScreenshot(page, { width: 100, height: 100 }), /full-page screenshot: full page failed; tiled screenshot of 100x100 in 100x8000 tiles after 0: tile failed/);
 });
 
 test("oversized pages skip the full-page screenshot", async () => {
   const optionsSeen = [];
   const timings = [];
-  let evaluations = 0;
   const page = {
-    evaluate: async () => ++evaluations === 1 ? { width: 100, height: 16385 } : [0, 0],
+    evaluate: pageEvaluator({ width: 100, height: 16385 }),
     screenshot: async (options) => { optionsSeen.push(options); return Buffer.from("tile"); },
   };
   const result = await captureScreenshot(page, { width: 100, height: 100 }, (tile) => timings.push(tile));
