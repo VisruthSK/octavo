@@ -1020,7 +1020,7 @@ export default [
     browser: false,
     expect: {
       outcome: "optimizes",
-      retains: ["window.counter=(window.counter||0)+1;window.half=window.counter/2;"],
+      retains: ["window.counter=(window.counter||0)+1,window.half=window.counter/2,"],
       removes: [".min-dead-5{"],
     },
     build: () => {
