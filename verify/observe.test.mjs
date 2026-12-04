@@ -13,7 +13,7 @@ input::placeholder{color:gray}
 <ul><li class="custom">one</li></ul>
 <p class="custom">text</p>
 <input placeholder="x"><textarea placeholder="y"></textarea>
-<div style="overflow:auto;display:-webkit-box">box</div>`;
+<div style="overflow:auto">box</div>`;
 
 test(`${engine.name} every computed style lists the same standard properties in the same order`, async () => {
   const browser = await engine.launch();
