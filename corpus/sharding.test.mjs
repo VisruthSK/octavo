@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { costOf, readCosts } from "./costs.mjs";
-import { assign, shardSlice } from "./sharding.mjs";
+import { assign, assignAfter, shardSlice, shardSliceAfter } from "./sharding.mjs";
 
 const selectionPath = join(import.meta.dirname, "selection.json");
 const selection = JSON.parse(readFileSync(selectionPath, "utf8"));
@@ -123,5 +123,46 @@ test("shardSlice returns slice matching assign", () => {
       const expected = assign(subsetUpstream, costs, 4, engine)[index];
       assert.deepStrictEqual(slice, expected);
     }
+  }
+});
+
+test("hand-written documents are placed after the upstream load and every document lands in exactly one shard", () => {
+  for (const engine of ["chromium", "firefox", "webkit"]) {
+    const shards = assignAfter(subsetManifest, subsetUpstream, costs, 4, engine);
+    const placed = shards.flat().map((item) => item.id);
+    assert.equal(placed.length, subsetManifest.length);
+    assert.deepStrictEqual([...placed].sort(), subsetManifest.map((item) => item.id).sort());
+    assert.deepStrictEqual(assignAfter(subsetManifest, subsetUpstream, costs, 4, engine), shards);
+  }
+});
+
+test("the upstream documents keep their own assignment whatever the hand-written ones are", () => {
+  for (const engine of ["chromium", "firefox", "webkit"]) {
+    const alone = assign(subsetUpstream, costs, 4, engine);
+    for (let index = 0; index < 4; index++) {
+      assert.deepStrictEqual(shardSlice(subsetUpstream, { index, count: 4 }, costs, engine), alone[index]);
+    }
+  }
+});
+
+test("hand-written placement balances the combined cost across shards", () => {
+  for (const engine of ["chromium", "firefox", "webkit"]) {
+    const upstream = assign(subsetUpstream, costs, 4, engine);
+    const handWritten = assignAfter(subsetManifest, subsetUpstream, costs, 4, engine);
+    const totals = upstream.map((items, index) => [...items, ...handWritten[index]].reduce((sum, item) => sum + costOf(item, costs, engine), 0));
+    const mean = totals.reduce((a, b) => a + b, 0) / totals.length;
+    assert.ok(Math.max(...totals) <= mean * 1.1, `${engine}: ${totals.join(", ")}`);
+  }
+});
+
+test("shardSliceAfter returns the matching shard and everything when not sharded", () => {
+  for (const engine of ["chromium", "firefox", "webkit"]) {
+    for (let index = 0; index < 4; index++) {
+      assert.deepStrictEqual(
+        shardSliceAfter(subsetManifest, subsetUpstream, { index, count: 4 }, costs, engine),
+        assignAfter(subsetManifest, subsetUpstream, costs, 4, engine)[index],
+      );
+    }
+    assert.deepStrictEqual(shardSliceAfter(subsetManifest, subsetUpstream, undefined, costs, engine), subsetManifest);
   }
 });

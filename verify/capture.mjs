@@ -867,8 +867,7 @@ export async function capture(
   const deadline = captureDeadline(context, timeoutMs, () => phase);
   try {
     setPhase("install init scripts");
-    await context.addInitScript(seedRandom);
-    await context.addInitScript(trackTimers);
+    await context.addInitScript({ content: `(${seedRandom})();(${trackTimers})();` });
     const page = await context.newPage();
     const errors = [];
     const requests = [];

@@ -4,16 +4,14 @@ import { join } from "node:path";
 import test from "node:test";
 import { buildCosts, costOf, DEFAULT_FALLBACK_COST, readCosts } from "./costs.mjs";
 
-test("readCosts reads committed costs table", () => {
+test("readCosts reads the committed costs table with a cost for every engine", () => {
   const table = readCosts();
   assert.equal(typeof table, "object");
-  assert.equal(typeof table["quarto-cli-crossrefs-all"], "object");
-  assert.equal(table["quarto-cli-crossrefs-all"].chromium, 356);
-  assert.equal(table["quarto-cli-crossrefs-all"].firefox, 1080);
-  assert.equal(table["quarto-cli-crossrefs-all"].webkit, 1224);
-  assert.equal(table["two-thousand-paragraphs"].chromium, 90);
-  assert.equal(table["two-thousand-paragraphs"].firefox, 55);
-  assert.equal(table["two-thousand-paragraphs"].webkit, 43);
+  for (const id of ["quarto-cli-crossrefs-all", "quarto-cli-syntax-test", "two-thousand-paragraphs"]) {
+    for (const engine of ["chromium", "firefox", "webkit"]) {
+      assert.ok(Number.isInteger(table[id][engine]) && table[id][engine] > 0, `${id} ${engine}`);
+    }
+  }
 });
 
 test("costOf uses costs table and documented fallbacks", () => {
@@ -28,25 +26,20 @@ test("costOf uses costs table and documented fallbacks", () => {
   assert.equal(costOf({ id: "missing" }, costs), DEFAULT_FALLBACK_COST);
 });
 
-test("buildCosts aggregates progress log seconds per engine and fills missing with median", () => {
+test("buildCosts sums every capture phase of every scenario per document and engine", () => {
   const tmpDir = join(import.meta.dirname, ".tmp-test-costs");
   rmSync(tmpDir, { recursive: true, force: true });
-  mkdirSync(tmpDir, { recursive: true });
-  const sampleLog = [
-    "Chromium checks (subset, shard 1)\t[1/2] doc-a serve 10s",
-    "Chromium checks (subset, shard 1)\t[2/2] doc-a archive 15s",
-    "Chromium checks (subset, shard 1)\t[1/1] doc-b serve 25s",
-    "Firefox checks (subset, shard 1)\t[1/2] doc-a serve 20s",
-    "Firefox checks (subset, shard 1)\t[2/2] doc-a archive 30s",
-    "Firefox checks (subset, shard 1)\t[1/1] doc-b serve 12s (cached)",
-    "WebKit checks (subset, shard 1)\t[1/2] doc-a serve 5s",
-    "WebKit checks (subset, shard 1)\t[2/2] doc-a archive 5s",
-    "WebKit checks (subset, shard 1)\t[1/1] doc-b serve 40s",
-  ].join("\n");
-  writeFileSync(join(tmpDir, "sample.log"), sampleLog);
-
+  const report = (rows) => JSON.stringify(rows);
+  const row = (id, ...scenarioPhases) => ({ id, scenarios: scenarioPhases.map((phases) => ({ metrics: { phases } })) });
+  for (const [engine, rows] of Object.entries({
+    chromium: [row("doc-a", { "original: goto": 1000, "optimized: goto": 500 }, { "original: goto": 2500 }), row("doc-b", {})],
+    firefox: [row("doc-a", { "original: goto": 4000 })],
+  })) {
+    mkdirSync(join(tmpDir, `engines-${engine}-1`), { recursive: true });
+    writeFileSync(join(tmpDir, `engines-${engine}-1`, "report.json"), report(rows));
+  }
   const table = buildCosts(tmpDir);
-  assert.deepStrictEqual(table["doc-a"], { chromium: 25, firefox: 50, webkit: 10 });
-  assert.deepStrictEqual(table["doc-b"], { chromium: 25, firefox: 50, webkit: 40 });
+  assert.deepStrictEqual(table["doc-a"], { chromium: 4, firefox: 4 });
+  assert.deepStrictEqual(table["doc-b"], { chromium: 1 });
   rmSync(tmpDir, { recursive: true, force: true });
 });
