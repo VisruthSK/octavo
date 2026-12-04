@@ -44,13 +44,17 @@ export function buildCosts(source = root) {
   return table;
 }
 
+export const COST_STEP = 10;
+
+const coarse = (seconds) => Math.max(COST_STEP, Math.round(seconds / COST_STEP) * COST_STEP);
+
 export function mergeCosts(previous, measured, weight = 1) {
   const merged = structuredClone(previous);
   for (const [id, engines] of Object.entries(measured)) {
     merged[id] = typeof merged[id] === "object" && merged[id] !== null ? merged[id] : {};
     for (const [engine, seconds] of Object.entries(engines)) {
       const before = merged[id][engine];
-      merged[id][engine] = typeof before === "number" ? Math.max(1, Math.round(before * (1 - weight) + seconds * weight)) : seconds;
+      merged[id][engine] = coarse(typeof before === "number" ? before * (1 - weight) + seconds * weight : seconds);
     }
   }
   return Object.fromEntries(Object.keys(merged).sort().map((id) => [id, merged[id]]));
