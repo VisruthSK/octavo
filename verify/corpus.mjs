@@ -5,8 +5,8 @@ import { basename, join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { brotliCompressSync, gzipSync, constants } from "node:zlib";
 import { documentPath, materialize } from "../corpus/build.mjs";
-import { readCosts } from "../corpus/costs.mjs";
-import { shardSlice } from "../corpus/sharding.mjs";
+import { costOf, readCosts } from "../corpus/costs.mjs";
+import { shardSlice, shardSliceAfter } from "../corpus/sharding.mjs";
 import { renderedPath } from "../corpus/upstream.mjs";
 import { rejections } from "../corpus/spec.mjs";
 import { scenariosFor } from "./capture.mjs";
@@ -303,7 +303,6 @@ export async function runCorpus() {
   const allHandWritten = (await materialize())
     .map((row) => ({ ...row, path: documentPath(row.id) }))
     .filter((row) => tier === "full" || row.tier === "subset");
-  const handWritten = shardSlice(allHandWritten, shard, costs, engine.name);
   const selectionFile = join(root, "corpus", "selection.json");
   const allUpstream = (upstream && existsSync(selectionFile)
     ? JSON.parse(readFileSync(selectionFile, "utf8"))
@@ -312,7 +311,8 @@ export async function runCorpus() {
     .filter((entry) => tier === "full" || entry.tier === tier)
     .map((entry) => ({ ...entry, browser: true, expect: { outcome: "accepts" }, path: renderedPath(entry.id) }));
   const upstreamInShard = shardSlice(allUpstream, shard, costs, engine.name);
-  const rows = [...handWritten, ...upstreamInShard];
+  const handWritten = shardSliceAfter(allHandWritten, allUpstream, shard, costs, engine.name);
+  const rows = [...handWritten, ...upstreamInShard].sort((a, b) => costOf(b, costs, engine.name) - costOf(a, costs, engine.name) || a.id.localeCompare(b.id));
   const selected = rows.filter((row) => filter.test(row.id));
   rmSync(outDirectory, { recursive: true, force: true });
   mkdirSync(outDirectory, { recursive: true });

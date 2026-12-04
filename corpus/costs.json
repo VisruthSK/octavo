@@ -1,277 +1,367 @@
 {
   "assets-corrupt-png": {
-    "chromium": 28,
-    "firefox": 30,
-    "webkit": 18
+    "chromium": 19,
+    "firefox": 25,
+    "webkit": 23
   },
   "assets-font-named-by-a-script-is-kept": {
-    "chromium": 30,
-    "firefox": 28,
-    "webkit": 24
+    "chromium": 21,
+    "firefox": 29,
+    "webkit": 25
   },
   "assets-gif": {
-    "chromium": 30,
+    "chromium": 20,
     "firefox": 34,
-    "webkit": 32
+    "webkit": 20
   },
   "assets-inline-svg-with-a-script": {
-    "chromium": 34,
-    "firefox": 30,
-    "webkit": 26
+    "chromium": 24,
+    "firefox": 28,
+    "webkit": 28
   },
   "assets-opaque-png-is-recompressed-as-png": {
-    "chromium": 30,
-    "firefox": 36,
-    "webkit": 38
+    "chromium": 19,
+    "firefox": 24,
+    "webkit": 24
   },
   "assets-percent-encoded-png": {
-    "chromium": 28,
+    "chromium": 21,
     "firefox": 24,
-    "webkit": 18
+    "webkit": 20
   },
   "assets-png-one-pixel": {
-    "chromium": 28,
-    "firefox": 30,
-    "webkit": 18
+    "chromium": 19,
+    "firefox": 25,
+    "webkit": 24
   },
   "assets-unused-font-face-is-dropped": {
-    "chromium": 38,
-    "firefox": 34,
-    "webkit": 32
+    "chromium": 19,
+    "firefox": 23,
+    "webkit": 28
   },
   "assets-woff2-with-corrupt-data": {
-    "chromium": 34,
-    "firefox": 34,
-    "webkit": 34
+    "chromium": 20,
+    "firefox": 29,
+    "webkit": 20
   },
   "css-class-added-by-classlist-add": {
-    "chromium": 30,
-    "firefox": 30,
+    "chromium": 21,
+    "firefox": 31,
     "webkit": 24
   },
   "css-class-built-by-concatenation": {
-    "chromium": 32,
-    "firefox": 28,
-    "webkit": 24
-  },
-  "css-class-reachable-only-from-markup": {
-    "chromium": 26,
-    "firefox": 26,
-    "webkit": 18
-  },
-  "css-custom-property-used-only-by-a-script-survives": {
-    "chromium": 44,
-    "firefox": 38,
-    "webkit": 36
-  },
-  "css-empty-media-block-disappears": {
-    "chromium": 26,
-    "firefox": 26,
-    "webkit": 20
-  },
-  "css-invalid-stylesheet-is-left-untouched": {
-    "chromium": 26,
-    "firefox": 26,
-    "webkit": 18
-  },
-  "css-media-block-survives-when-a-rule-survives": {
-    "chromium": 26,
-    "firefox": 24,
-    "webkit": 18
-  },
-  "css-modern-selectors-and-at-rules-survive": {
-    "chromium": 26,
-    "firefox": 24,
-    "webkit": 18
-  },
-  "css-rule-with-an-attribute-selector-is-kept": {
-    "chromium": 28,
-    "firefox": 32,
-    "webkit": 18
-  },
-  "fonts-fira-sans-tabular-numbers": {
-    "chromium": 60,
-    "firefox": 64,
-    "webkit": 38
-  },
-  "libs-bulma-framework": {
-    "chromium": 32,
-    "firefox": 34,
-    "webkit": 32
-  },
-  "libs-d3-chart": {
-    "chromium": 40,
-    "firefox": 50,
-    "webkit": 30
-  },
-  "libs-jquery": {
-    "chromium": 40,
-    "firefox": 38,
-    "webkit": 38
-  },
-  "libs-license-banners-all-kept": {
-    "chromium": 42,
-    "firefox": 36,
-    "webkit": 34
-  },
-  "libs-moment": {
-    "chromium": 60,
-    "firefox": 64,
-    "webkit": 42
-  },
-  "parsing-comment-with-every-kind-of-tag": {
-    "chromium": 76,
-    "firefox": 30,
-    "webkit": 42
-  },
-  "parsing-crlf-line-endings": {
-    "chromium": 28,
-    "firefox": 24,
-    "webkit": 18
-  },
-  "parsing-script-text-that-looks-like-markup": {
-    "chromium": 32,
-    "firefox": 28,
-    "webkit": 24
-  },
-  "parsing-style-text-that-looks-like-markup": {
-    "chromium": 28,
-    "firefox": 24,
-    "webkit": 18
-  },
-  "parsing-textarea-content-is-not-markup": {
-    "chromium": 34,
-    "firefox": 30,
+    "chromium": 22,
+    "firefox": 27,
     "webkit": 26
   },
-  "parsing-two-html-elements": {
-    "chromium": 28,
-    "firefox": 30,
-    "webkit": 18
+  "css-class-reachable-only-from-markup": {
+    "chromium": 20,
+    "firefox": 23,
+    "webkit": 21
   },
-  "parsing-unterminated-script-at-end-of-file": {
-    "chromium": 32,
-    "firefox": 28,
+  "css-custom-property-used-only-by-a-script-survives": {
+    "chromium": 22,
+    "firefox": 27,
     "webkit": 24
   },
-  "quarto-cli-crossrefs-all": {
-    "chromium": 356,
-    "firefox": 1080,
-    "webkit": 1224
+  "css-empty-media-block-disappears": {
+    "chromium": 19,
+    "firefox": 25,
+    "webkit": 22
   },
-  "quarto-cli-playwright-html-axe-standard-best-practice": {
-    "chromium": 138,
-    "firefox": 276,
-    "webkit": 1244
+  "css-invalid-stylesheet-is-left-untouched": {
+    "chromium": 20,
+    "firefox": 26,
+    "webkit": 19
   },
-  "quarto-cli-playwright-revealjs-links-id": {
-    "chromium": 306,
-    "firefox": 692,
-    "webkit": 668
-  },
-  "quarto-cli-reveal-aside-footnotes": {
-    "chromium": 238,
-    "firefox": 464,
-    "webkit": 328
-  },
-  "quarto-cli-reveal-mini-absolute": {
-    "chromium": 208,
-    "firefox": 868,
-    "webkit": 852
-  },
-  "quarto-cli-smoke-all-2023-12-04-annotate-decorated": {
-    "chromium": 286,
-    "firefox": 2040,
-    "webkit": 2486
-  },
-  "quarto-cli-smoke-all-2024-09-26-issue-10894-2": {
-    "chromium": 330,
-    "firefox": 712,
-    "webkit": 992
-  },
-  "quarto-cli-smoke-all-2026-05-01-issue-14468-axe-revealjs": {
-    "chromium": 242,
-    "firefox": 692,
-    "webkit": 444
-  },
-  "quarto-cli-smoke-all-2026-07-13-issue-14684-dashboard": {
-    "chromium": 144,
-    "firefox": 472,
-    "webkit": 2068
-  },
-  "quarto-cli-smoke-all-lightbox-8697": {
-    "chromium": 72,
-    "firefox": 428,
-    "webkit": 730
-  },
-  "quarto-cli-syntax-test": {
-    "chromium": 822,
-    "firefox": 1056,
-    "webkit": 780
-  },
-  "quarto-cli-text-highlighting-github-dark": {
-    "chromium": 74,
-    "firefox": 260,
-    "webkit": 894
-  },
-  "runtime-built-class-names-survive": {
-    "chromium": 32,
-    "firefox": 32,
+  "css-media-block-survives-when-a-rule-survives": {
+    "chromium": 19,
+    "firefox": 25,
     "webkit": 24
   },
-  "script-text-inside-a-comment-is-left-alone": {
-    "chromium": 46,
-    "firefox": 32,
+  "css-modern-selectors-and-at-rules-survive": {
+    "chromium": 19,
+    "firefox": 24,
+    "webkit": 23
+  },
+  "css-rule-with-an-attribute-selector-is-kept": {
+    "chromium": 19,
+    "firefox": 26,
+    "webkit": 22
+  },
+  "fonts-fira-sans-tabular-numbers": {
+    "chromium": 34,
+    "firefox": 46,
     "webkit": 36
   },
-  "scripts-inline-event-handler-is-kept": {
-    "chromium": 54,
-    "firefox": 46,
-    "webkit": 46
+  "libs-bootstrap-css-framework": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
   },
-  "scripts-json-data-block-is-left-alone": {
-    "chromium": 40,
-    "firefox": 42,
-    "webkit": 48
+  "libs-bulma-framework": {
+    "chromium": 23,
+    "firefox": 28,
+    "webkit": 26
   },
-  "scripts-license-banner-is-kept": {
-    "chromium": 32,
-    "firefox": 34,
+  "libs-d3-chart": {
+    "chromium": 24,
+    "firefox": 30,
     "webkit": 24
   },
+  "libs-jquery": {
+    "chromium": 22,
+    "firefox": 28,
+    "webkit": 21
+  },
+  "libs-license-banners-all-kept": {
+    "chromium": 22,
+    "firefox": 29,
+    "webkit": 25
+  },
+  "libs-moment": {
+    "chromium": 21,
+    "firefox": 27,
+    "webkit": 25
+  },
+  "libs-revealjs-deck-like": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "libs-svg-sprite-icons": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "linked-stylesheet-is-rejected": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "nothing-to-gain": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "parsing-comment-with-every-kind-of-tag": {
+    "chromium": 20,
+    "firefox": 26,
+    "webkit": 19
+  },
+  "parsing-crlf-line-endings": {
+    "chromium": 20,
+    "firefox": 26,
+    "webkit": 23
+  },
+  "parsing-fragment-without-html-is-rejected": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "parsing-script-text-that-looks-like-markup": {
+    "chromium": 21,
+    "firefox": 26,
+    "webkit": 21
+  },
+  "parsing-style-text-that-looks-like-markup": {
+    "chromium": 19,
+    "firefox": 24,
+    "webkit": 22
+  },
+  "parsing-textarea-content-is-not-markup": {
+    "chromium": 24,
+    "firefox": 29,
+    "webkit": 24
+  },
+  "parsing-two-html-elements": {
+    "chromium": 19,
+    "firefox": 26,
+    "webkit": 21
+  },
+  "parsing-unterminated-script-at-end-of-file": {
+    "chromium": 22,
+    "firefox": 28,
+    "webkit": 25
+  },
+  "plain-text-is-rejected": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "quarto-cli-crossrefs-all": {
+    "chromium": 141,
+    "firefox": 135,
+    "webkit": 238
+  },
+  "quarto-cli-playwright-html-axe-standard-best-practice": {
+    "chromium": 47,
+    "firefox": 51,
+    "webkit": 49
+  },
+  "quarto-cli-playwright-revealjs-links-id": {
+    "chromium": 203,
+    "firefox": 213,
+    "webkit": 222
+  },
+  "quarto-cli-reveal-aside-footnotes": {
+    "chromium": 124,
+    "firefox": 133,
+    "webkit": 122
+  },
+  "quarto-cli-reveal-mini-absolute": {
+    "chromium": 98,
+    "firefox": 110,
+    "webkit": 108
+  },
+  "quarto-cli-smoke-all-2023-12-04-annotate-decorated": {
+    "chromium": 134,
+    "firefox": 147,
+    "webkit": 158
+  },
+  "quarto-cli-smoke-all-2024-09-26-issue-10894-2": {
+    "chromium": 165,
+    "firefox": 176,
+    "webkit": 180
+  },
+  "quarto-cli-smoke-all-2026-05-01-issue-14468-axe-revealjs": {
+    "chromium": 124,
+    "firefox": 126,
+    "webkit": 132
+  },
+  "quarto-cli-smoke-all-2026-07-13-issue-14684-dashboard": {
+    "chromium": 75,
+    "firefox": 91,
+    "webkit": 86
+  },
+  "quarto-cli-smoke-all-lightbox-8697": {
+    "chromium": 47,
+    "firefox": 54,
+    "webkit": 69
+  },
+  "quarto-cli-syntax-test": {
+    "chromium": 575,
+    "firefox": 390,
+    "webkit": 356
+  },
+  "quarto-cli-text-highlighting-github-dark": {
+    "chromium": 52,
+    "firefox": 59,
+    "webkit": 56
+  },
+  "quarto-code-copy-button-keeps-clipboard": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "quarto-dashboard-valueboxes": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "quarto-footnotes-keep-tippy": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "quarto-mermaid-diagram": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "quarto-multiple-stylesheets-pruned": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "quarto-no-features-dead-libraries": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "quarto-plain-article": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "quarto-revealjs-simple-deck": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "quarto-script-already-minified": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "quarto-search-index-embedded": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "runtime-built-class-names-survive": {
+    "chromium": 22,
+    "firefox": 29,
+    "webkit": 25
+  },
+  "scale-one-mib-pure-markup": {
+    "chromium": 1,
+    "firefox": 1,
+    "webkit": 1
+  },
+  "script-text-inside-a-comment-is-left-alone": {
+    "chromium": 19,
+    "firefox": 25,
+    "webkit": 22
+  },
+  "scripts-inline-event-handler-is-kept": {
+    "chromium": 24,
+    "firefox": 29,
+    "webkit": 27
+  },
+  "scripts-json-data-block-is-left-alone": {
+    "chromium": 22,
+    "firefox": 25,
+    "webkit": 25
+  },
+  "scripts-license-banner-is-kept": {
+    "chromium": 21,
+    "firefox": 25,
+    "webkit": 22
+  },
   "scripts-module-script-is-minified": {
-    "chromium": 32,
-    "firefox": 32,
+    "chromium": 22,
+    "firefox": 25,
     "webkit": 24
   },
   "scripts-object-accessors-are-kept": {
-    "chromium": 30,
-    "firefox": 42,
-    "webkit": 24
+    "chromium": 23,
+    "firefox": 26,
+    "webkit": 26
   },
   "scripts-order-dependence-between-scripts": {
-    "chromium": 30,
-    "firefox": 30,
-    "webkit": 34
+    "chromium": 21,
+    "firefox": 28,
+    "webkit": 26
   },
   "scripts-regex-literal-keeps-its-pattern": {
-    "chromium": 32,
+    "chromium": 22,
     "firefox": 28,
-    "webkit": 24
+    "webkit": 22
   },
   "textarea-content-is-not-markup": {
-    "chromium": 38,
-    "firefox": 42,
-    "webkit": 44
+    "chromium": 26,
+    "firefox": 32,
+    "webkit": 26
   },
   "two-thousand-paragraphs": {
-    "chromium": 90,
-    "firefox": 55,
-    "webkit": 43
+    "chromium": 168,
+    "firefox": 171,
+    "webkit": 219
   },
   "unused-rules-are-pruned": {
-    "chromium": 26,
-    "firefox": 30,
-    "webkit": 18
+    "chromium": 20,
+    "firefox": 23,
+    "webkit": 23
   }
 }
