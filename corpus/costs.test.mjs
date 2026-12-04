@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { buildCosts, costOf, DEFAULT_FALLBACK_COST, readCosts } from "./costs.mjs";
+import { buildCosts, costOf, DEFAULT_FALLBACK_COST, mergeCosts, readCosts } from "./costs.mjs";
 
 test("readCosts reads the committed costs table with a cost for every engine", () => {
   const table = readCosts();
@@ -26,7 +26,7 @@ test("costOf uses costs table and documented fallbacks", () => {
   assert.equal(costOf({ id: "missing" }, costs), DEFAULT_FALLBACK_COST);
 });
 
-test("buildCosts sums every capture phase of every scenario per document and engine", () => {
+test("buildCosts sums every capture phase of every scenario per document and engine and skips documents with no measured capture", () => {
   const tmpDir = join(import.meta.dirname, ".tmp-test-costs");
   rmSync(tmpDir, { recursive: true, force: true });
   const report = (rows) => JSON.stringify(rows);
@@ -40,6 +40,19 @@ test("buildCosts sums every capture phase of every scenario per document and eng
   }
   const table = buildCosts(tmpDir);
   assert.deepStrictEqual(table["doc-a"], { chromium: 4, firefox: 4 });
-  assert.deepStrictEqual(table["doc-b"], { chromium: 1 });
+  assert.equal(table["doc-b"], undefined);
   rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test("mergeCosts blends measured seconds into the previous table and keeps the rest", () => {
+  const previous = { a: { chromium: 100, firefox: 40 }, b: { chromium: 10 }, old: { webkit: 7 } };
+  const measured = { a: { chromium: 200, webkit: 50 }, c: { firefox: 9 } };
+  assert.deepStrictEqual(mergeCosts(previous, measured, 0.5), {
+    a: { chromium: 150, firefox: 40, webkit: 50 },
+    b: { chromium: 10 },
+    c: { firefox: 9 },
+    old: { webkit: 7 },
+  });
+  assert.deepStrictEqual(mergeCosts(previous, measured).a, { chromium: 200, firefox: 40, webkit: 50 });
+  assert.deepStrictEqual(previous.a, { chromium: 100, firefox: 40 });
 });

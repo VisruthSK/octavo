@@ -28,8 +28,10 @@ export function buildCosts(source = root) {
     const engine = engineOf(file);
     if (!engine) continue;
     for (const row of Object.values(JSON.parse(readFileSync(file, "utf8")))) {
+      const measured = captureSeconds(row);
+      if (measured === 0) continue;
       seconds[row.id] ??= {};
-      seconds[row.id][engine] = (seconds[row.id][engine] ?? 0) + captureSeconds(row);
+      seconds[row.id][engine] = (seconds[row.id][engine] ?? 0) + measured;
     }
   }
   const table = {};
@@ -40,6 +42,18 @@ export function buildCosts(source = root) {
     }
   }
   return table;
+}
+
+export function mergeCosts(previous, measured, weight = 1) {
+  const merged = structuredClone(previous);
+  for (const [id, engines] of Object.entries(measured)) {
+    merged[id] = typeof merged[id] === "object" && merged[id] !== null ? merged[id] : {};
+    for (const [engine, seconds] of Object.entries(engines)) {
+      const before = merged[id][engine];
+      merged[id][engine] = typeof before === "number" ? Math.max(1, Math.round(before * (1 - weight) + seconds * weight)) : seconds;
+    }
+  }
+  return Object.fromEntries(Object.keys(merged).sort().map((id) => [id, merged[id]]));
 }
 
 export function readCosts(path = costsPath) {
@@ -61,9 +75,16 @@ export function costOf(doc, costs = {}, engine = "chromium") {
 }
 
 if (process.argv[1]?.endsWith("costs.mjs")) {
-  const table = buildCosts(process.argv[2] ?? root);
-  if (Object.keys(table).length > 0) {
-    writeFileSync(costsPath, `${JSON.stringify(table, null, 2)}\n`);
-    console.log(`Wrote ${Object.keys(table).length} costs to ${costsPath}`);
+  const [reports = root, ...flags] = process.argv.slice(2);
+  const flag = (name, fallback) => (flags.includes(name) ? flags[flags.indexOf(name) + 1] : fallback);
+  const target = flag("--into", costsPath);
+  const weight = Number(flag("--weight", 1));
+  const measured = buildCosts(reports);
+  if (Object.keys(measured).length > 0) {
+    writeFileSync(target, `${JSON.stringify(mergeCosts(readCosts(target), measured, weight), null, 2)}
+`);
+    console.log(`Merged ${Object.keys(measured).length} measured documents into ${target}`);
+  } else {
+    console.log("No measured documents found, nothing written");
   }
 }
