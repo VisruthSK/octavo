@@ -6,13 +6,13 @@ export const costsPath = join(import.meta.dirname, "costs.json");
 export const DEFAULT_FALLBACK_COST = 38;
 export const ENGINES = ["chromium", "firefox", "webkit"];
 
-const reportFiles = (target) => {
+export const reportFiles = (target) => {
   if (!existsSync(target)) return [];
   if (!statSync(target).isDirectory()) return target.endsWith("report.json") ? [target] : [];
   return readdirSync(target).flatMap((entry) => reportFiles(join(target, entry)));
 };
 
-const engineOf = (file) => ENGINES.find((engine) => file.includes(`engines-${engine}-`));
+export const engineOf = (file) => ENGINES.find((engine) => file.includes(`engines-${engine}-`));
 
 const captureSeconds = (row) => {
   let milliseconds = 0;
@@ -76,19 +76,4 @@ export function costOf(doc, costs = {}, engine = "chromium") {
   }
   if (doc?.bytes) return Math.max(1, Math.round(doc.bytes / 1024));
   return DEFAULT_FALLBACK_COST;
-}
-
-if (process.argv[1]?.endsWith("costs.mjs")) {
-  const [reports = root, ...flags] = process.argv.slice(2);
-  const flag = (name, fallback) => (flags.includes(name) ? flags[flags.indexOf(name) + 1] : fallback);
-  const target = flag("--into", costsPath);
-  const weight = Number(flag("--weight", 1));
-  const measured = buildCosts(reports);
-  if (Object.keys(measured).length > 0) {
-    writeFileSync(target, `${JSON.stringify(mergeCosts(readCosts(target), measured, weight), null, 2)}
-`);
-    console.log(`Merged ${Object.keys(measured).length} measured documents into ${target}`);
-  } else {
-    console.log("No measured documents found, nothing written");
-  }
 }

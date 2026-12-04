@@ -413,7 +413,7 @@ jobs:
       - run: |
           mkdir -p costs-cache
           [ -f costs-cache/costs.json ] || cp corpus/costs.json costs-cache/costs.json
-          node corpus/costs.mjs reports --into costs-cache/costs.json --weight 0.5
+          node corpus/refresh-costs.mjs reports --into costs-cache/costs.json
       - uses: actions/cache/save@v6
         with:
           path: costs-cache
