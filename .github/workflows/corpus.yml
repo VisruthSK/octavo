@@ -198,6 +198,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: verify/package-lock.json
       - uses: actions/download-artifact@v8
         with:
           name: octavo-binary
@@ -289,6 +291,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: verify/package-lock.json
       - run: npm ci
         working-directory: verify
       - run: node --test verifier.test.mjs capture-cache.test.mjs observe.test.mjs
@@ -332,6 +336,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: verify/package-lock.json
       - uses: actions/download-artifact@v8
         with:
           name: octavo-binary

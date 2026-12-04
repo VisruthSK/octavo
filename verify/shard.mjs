@@ -8,3 +8,5 @@ const [index, total] = (process.env.OCTAVO_TEST_SHARD ?? "1/1").split("/").map(N
 export const inShard = (key) => shardOf(key, total) === index - 1;
 
 export const sharded = (name, ...rest) => (inShard(name) ? test(name, ...rest) : undefined);
+
+export const independent = (name, ...rest) => ((process.env.OCTAVO_BROWSER || "chromium") === "chromium" ? sharded(name, ...rest) : undefined);

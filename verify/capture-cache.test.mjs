@@ -1,5 +1,5 @@
 import { after } from "node:test";
-import { sharded } from "./shard.mjs";
+import { independent, sharded } from "./shard.mjs";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,7 +45,7 @@ sharded("a hit equals a fresh capture", async () => {
   assert.equal(second.result.states[0].screenshot.equals(first.result.states[0].screenshot), true);
 });
 
-sharded("a changed document, scenario, engine, verifier or interaction misses", () => {
+independent("a changed document, scenario, engine, verifier or interaction misses", () => {
   assert.notEqual(captureKey({ ...parts, original: Buffer.from(`${html}<!-- x -->`) }), key);
   assert.notEqual(captureKey({ ...parts, scenario: "mobile" }), key);
   assert.notEqual(captureKey({ ...parts, engine: "Browser A 140.0.0.1 stamp=2" }), key);
@@ -87,7 +87,7 @@ sharded("a corrupted cache file is ignored and recaptured", async () => {
   assert.deepEqual(payloadOf(readCapture(key, folder)), payloadOf(outcome.result));
 });
 
-sharded("interned styles survive a capture cache round trip", () => {
+independent("interned styles survive a capture cache round trip", () => {
   const cacheKey = captureKey({ ...parts, scenario: "interned" });
   const state = { label: "load", screenshot: null, styles: [0, 0, 1], styleValues: ["color:red", "color:blue"] };
   const result = { states: [state], errors: [], requests: [], checks: {} };
