@@ -159,6 +159,13 @@ async function fingerprints({ lossy, linked }) {
 }
 
 function observe({ lossy, probe, motion, linked, prints = [], placeholderStyle = true, scrollbarPseudo }) {
+  let entries;
+  const entriesOf = (style) => {
+    entries ??= [...style]
+      .filter((name) => !name.startsWith("--") && name !== "width" && name !== "height")
+      .map((name) => ({ name, position: name.startsWith("background-position"), box: /^-[a-z]+-box-/.test(name) }));
+    return entries;
+  };
   const describe = (element, pseudo, baseStyle) => {
     const style = baseStyle ?? getComputedStyle(element, pseudo);
     if ((pseudo === "::before" || pseudo === "::after") && style.content === "none") return "";
@@ -166,12 +173,9 @@ function observe({ lossy, probe, motion, linked, prints = [], placeholderStyle =
     const legacyBox = style.display.includes("box");
     const prefix = pseudo ?? "";
     let text = "";
-    for (const name of style) {
-      if (name.startsWith("--")) continue;
-      if (["width", "height"].includes(name)) continue;
-      const position = name.startsWith("background-position");
+    for (const { name, position, box } of entriesOf(style)) {
       if (noImage && position) continue;
-      if (!legacyBox && /^-[a-z]+-box-/.test(name)) continue;
+      if (!legacyBox && box) continue;
       const raw = style.getPropertyValue(name);
       const value = linked ? raw.replace(/url\([^)]*\)/g, "url()") : raw;
       text += `${prefix}${name}:${position ? value.replace(/\b0px\b/g, "0%") : value};`;
