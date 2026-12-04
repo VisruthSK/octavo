@@ -713,11 +713,11 @@ const documentSize = (page) =>
 
 const renderWholePage = (page) =>
   page
-    .evaluate(async () => {
+    .evaluate(() => {
       const step = Math.max(window.innerHeight, 1);
       for (let top = 0; top < document.documentElement.scrollHeight; top += step) {
         window.scrollTo({ left: 0, top, behavior: "instant" });
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        document.documentElement.getBoundingClientRect();
       }
       window.scrollTo({ left: 0, top: 0, behavior: "instant" });
     })
