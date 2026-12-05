@@ -593,15 +593,6 @@ pub(crate) fn stage(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<Warning>) {
                 && !attr.value.contains('&')
                 && let Some(span) = &attr.value_span
             {
-                stylesheet(
-                    doc,
-                    span.clone(),
-                    Target::Resource(tag.label().to_string()),
-                    options,
-                    false,
-                    &mut edits,
-                    &mut warnings,
-                );
                 let mut input = ParserInput::new(&attr.value);
                 let mut parser = Parser::new(&mut input);
                 let mut found = Vec::new();
@@ -1181,6 +1172,12 @@ mod tests {
             );
             assert_eq!(optimize(&descriptor, Mode::Exact).unwrap().html, descriptor);
         }
+    }
+
+    #[test]
+    fn exact_leaves_inline_style_attributes_byte_for_byte() {
+        let input = "<html><img style=\"top: 200px;  left: 0px; /* x */\" src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\"></html>";
+        assert_eq!(optimize(input, Mode::Exact).unwrap().html, input);
     }
 
     #[test]
