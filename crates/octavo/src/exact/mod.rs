@@ -1269,6 +1269,27 @@ mod tests {
     }
 
     #[test]
+    fn exact_keeps_font_sources_that_differ_or_stand_alone() {
+        let one = "data:font/woff2;base64,AAAA";
+        let two = "data:font/woff2;base64,BBBB";
+        let html = format!(
+            "<html><head><style>@font-face{{font-family:a;src:url({one}) format(\"woff2\")}}@font-face{{font-family:b;src:url({one}) format(\"woff2\"),url({two}) format(\"woff2\")}}</style></head></html>"
+        );
+        let out = crate::simplify(
+            &html,
+            crate::Options {
+                exact: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .pack(Mode::Exact)
+        .html;
+        assert_eq!(out.matches(one).count(), 2, "{out}");
+        assert_eq!(out.matches(two).count(), 1, "{out}");
+    }
+
+    #[test]
     fn font_sources_oracle_accepts_only_removed_repeats() {
         assert!(oracle::font_sources("a, b, a", "a, b"));
         assert!(!oracle::font_sources("a, b, a", "b, a"));
