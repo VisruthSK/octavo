@@ -26,6 +26,7 @@ fn optimize(path: &Path, extra: &[&str]) {
     let status = Command::new(env!("CARGO_BIN_EXE_octavo"))
         .arg(path)
         .arg(path)
+        .args(["--level", "serve"])
         .args(extra)
         .output()
         .expect("run octavo")
@@ -97,6 +98,7 @@ fn a_separate_output_leaves_the_input_alone() {
     let status = Command::new(env!("CARGO_BIN_EXE_octavo"))
         .arg(&path)
         .arg(&output)
+        .args(["--level", "serve"])
         .output()
         .expect("run octavo")
         .status;

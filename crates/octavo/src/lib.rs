@@ -83,10 +83,10 @@ pub enum Mode {
     /// is pruned, subsetted, re-encoded lossily or packed. The output is
     /// deterministic: same input bytes and options give identical output
     /// bytes on every machine.
+    #[default]
     Exact,
     /// Smallest output when the server compresses it (removes what the page does
     /// not use, minifies, ordinary elements).
-    #[default]
     Serve,
     /// Smallest standalone file that still works with JavaScript off (Serve plus
     /// scripts and data compressed into one blob, styles stay real).
