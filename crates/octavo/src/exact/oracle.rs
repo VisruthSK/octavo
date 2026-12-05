@@ -35,9 +35,45 @@ impl super::Oracle<String> for JsTokenStream {
     }
 }
 
-struct PlainStrings<'a> {
-    ast: oxc::ast::builder::AstBuilder<'a>,
+fn unwrap_block<'a>(statement: &mut oxc::ast::ast::Statement<'a>) {
+    if let oxc::ast::ast::Statement::BlockStatement(block) = statement
+        && block.body.len() == 1
+        && !block.body[0].is_declaration()
+        && let Some(inner) = block.body.pop()
+    {
+        *statement = inner;
+    }
 }
+
+fn left_associate<'a>(
+    expression: &mut oxc::ast::ast::Expression<'a>,
+    ast: &oxc::ast::builder::AstBuilder<'a>,
+) {
+    let oxc::ast::ast::Expression::LogicalExpression(outer) = expression else {
+        return;
+    };
+    let mut right = outer.right.take_in(ast);
+    let same_operator = matches!(&right, oxc::ast::ast::Expression::LogicalExpression(inner) if inner.operator == outer.operator);
+    if let (true, oxc::ast::ast::Expression::LogicalExpression(inner)) = (same_operator, &mut right)
+    {
+        let first = outer.left.take_in(ast);
+        let second = inner.left.take_in(ast);
+        let third = inner.right.take_in(ast);
+        inner.left = first;
+        inner.right = second;
+        left_associate(&mut right, ast);
+        outer.left = right;
+        outer.right = third;
+    } else {
+        outer.right = right;
+    }
+}
+
+pub(crate) struct PlainStrings<'a> {
+    pub(crate) ast: oxc::ast::builder::AstBuilder<'a>,
+}
+
+use oxc::allocator::TakeIn;
 
 impl<'a> oxc::ast_visit::VisitMut<'a> for PlainStrings<'a> {
     fn visit_object_property(&mut self, property: &mut oxc::ast::ast::ObjectProperty<'a>) {
@@ -45,8 +81,39 @@ impl<'a> oxc::ast_visit::VisitMut<'a> for PlainStrings<'a> {
         oxc::ast_visit::walk_mut::walk_object_property(self, property);
     }
 
+    fn visit_call_expression(&mut self, call: &mut oxc::ast::ast::CallExpression<'a>) {
+        call.pure = false;
+        oxc::ast_visit::walk_mut::walk_call_expression(self, call);
+    }
+
+    fn visit_new_expression(&mut self, call: &mut oxc::ast::ast::NewExpression<'a>) {
+        call.pure = false;
+        oxc::ast_visit::walk_mut::walk_new_expression(self, call);
+    }
+
+    fn visit_statement(&mut self, statement: &mut oxc::ast::ast::Statement<'a>) {
+        oxc::ast_visit::walk_mut::walk_statement(self, statement);
+        use oxc::ast::ast::Statement;
+        let body = match statement {
+            Statement::IfStatement(node) => {
+                if let Some(alternate) = &mut node.alternate {
+                    unwrap_block(alternate);
+                }
+                &mut node.consequent
+            }
+            Statement::ForStatement(node) => &mut node.body,
+            Statement::ForInStatement(node) => &mut node.body,
+            Statement::ForOfStatement(node) => &mut node.body,
+            Statement::WhileStatement(node) => &mut node.body,
+            Statement::DoWhileStatement(node) => &mut node.body,
+            _ => return,
+        };
+        unwrap_block(body);
+    }
+
     fn visit_expression(&mut self, expression: &mut oxc::ast::ast::Expression<'a>) {
         oxc::ast_visit::walk_mut::walk_expression(self, expression);
+        left_associate(expression, &self.ast);
         if let oxc::ast::ast::Expression::TemplateLiteral(template) = expression
             && template.expressions.is_empty()
             && let [quasi] = template.quasis.as_slice()
@@ -988,6 +1055,23 @@ b"
         };
         changed[offset] ^= 1;
         assert!(!font(&changed, &encoded));
+    }
+
+    #[test]
+    fn js_oracle_accepts_only_semantically_equal_shapes() {
+        let same = |a: &str, b: &str| js_token_stream(a, b);
+        assert!(same("a||(b||c);", "a||b||c;"));
+        assert!(same("a&&(b&&(c&&d));", "((a&&b)&&c)&&d;"));
+        assert!(same("if(a)if(b)c();else d();", "if(a){if(b)c();else d()}"));
+        assert!(same("for(;;)x();", "for(;;){x()}"));
+        assert!(same("/*#__PURE__*/f();", "f();"));
+        assert!(!same("a||(b&&c);", "a||b&&c||d;"));
+        assert!(!same("a||b||c;", "a||c||b;"));
+        assert!(!same("a+(b+c);", "a+b+c;"));
+        assert!(!same("a||(b&&c);", "(a||b)&&c;"));
+        assert!(!same("if(a){let x=1}", "if(a)let x=1;"));
+        assert!(!same("if(a){x();y()}", "if(a)x();"));
+        assert!(!same("if(a){function f(){}}", "if(a)function f(){}"));
     }
 
     #[test]
