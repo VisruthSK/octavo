@@ -182,7 +182,7 @@ jobs:
     if: needs.plan.outputs.tier != 'select'
     runs-on: ubuntu-24.04
     container:
-      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --init --ipc=host
     timeout-minutes: ${{ needs.plan.outputs.tier == 'subset' && 75 || 345 }}
     strategy:
@@ -280,7 +280,7 @@ jobs:
     if: needs.plan.outputs.tier != 'select' && (github.event_name != 'workflow_dispatch' || (inputs.filter == '.' && inputs.engine_browser == 'all' && inputs.engine_shard == 'all'))
     runs-on: ubuntu-24.04
     container:
-      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --init --ipc=host
     timeout-minutes: 45
     strategy:
@@ -327,7 +327,7 @@ jobs:
     if: needs.plan.outputs.tier != 'select' && (!inputs.engine_browser || inputs.engine_browser == 'all') && (!inputs.engine_shard || inputs.engine_shard == 'all')
     runs-on: ubuntu-24.04
     container:
-      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --init --ipc=host
     timeout-minutes: ${{ needs.plan.outputs.tier == 'subset' && 45 || 300 }}
     strategy:
@@ -388,7 +388,7 @@ jobs:
     if: needs.plan.outputs.tier != 'select' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     container:
-      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --init --ipc=host
     timeout-minutes: 30
     env:
