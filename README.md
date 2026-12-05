@@ -156,7 +156,7 @@ Everything else in the code only knows about HTML, CSS, JavaScript, fonts and im
 | `portable` | Smallest standalone file that still works with JavaScript off (Serve plus scripts and data compressed into one blob, styles stay real). |
 | `archive` | Smallest standalone file, needs JavaScript (everything including styles, SVG and images in the blob). |
 
-Output size shrinks in the order `exact`, `serve`, `portable`, `archive`. The sizes quoted on this page are for `serve` and `archive`, not for the default level. On the 12 documents of the corpus subset (34.3 MiB in total, chosen for difficulty), `exact` has a median shrink of 1.44 times and writes 25.4 MiB, `serve` has a median of 4.35 times and writes 10.7 MiB, and `archive` has a median of 6.18 times and writes 7.1 MiB. Choose `--level serve` or `--level archive` for the large savings. Directories (`octavo <directory>`) work at the `serve` level only.
+Output size shrinks in the order `exact`, `serve`, `portable`, `archive`. The sizes quoted on this page are for `serve` and `archive`, not for the default level. On the 12 documents of the corpus subset (34.3 MiB in total, chosen for difficulty), `exact` has a median shrink of 1.71 times and writes 22.2 MiB, `serve` has a median of 4.35 times and writes 10.7 MiB, and `archive` has a median of 6.18 times and writes 7.1 MiB. Choose `--level serve` or `--level archive` for the large savings. Directories (`octavo <directory>`) work at the `serve` level only.
 
 `--audit` prints what each step saves at the chosen level and writes nothing:
 
