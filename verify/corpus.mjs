@@ -39,7 +39,8 @@ export const outcomeOf = ({ code, stdout }, same) => {
 export const check = (row, expect, result, output, input) => {
   const problems = [];
   const outcome = outcomeOf(result, output === input);
-  const accepted = expect.outcome === "accepts" ? ["optimizes", "keeps"].includes(outcome) : outcome === expect.outcome;
+  const lenient = expect.outcome === "accepts" || (row.level === "exact" && expect.outcome === "optimizes");
+  const accepted = lenient ? ["optimizes", "keeps"].includes(outcome) : outcome === expect.outcome;
   if (!accepted) problems.push(`expected ${expect.outcome}, got ${outcome}`);
   if (expect.outcome === "rejects" && outcome === "rejects" && !result.stderr.includes(rejections[expect.error])) {
     problems.push(`expected the ${expect.error} error, got: ${result.stderr.trim().slice(0, 120)}`);
@@ -245,7 +246,7 @@ export async function runCorpus() {
   const deadlineAt = deadlineMinutes ? Date.now() + deadlineMinutes * 60_000 : Infinity;
   const deadlineReached = () => Date.now() >= deadlineAt;
   const revalidatePercent = Number(flag("revalidate", process.env.CI && tier === "full" ? "5" : "0"));
-  const levels = flag("levels", tier === "full" ? "serve,portable,archive" : "serve,archive").split(",");
+  const levels = flag("levels", tier === "full" ? "exact,serve,portable,archive" : "exact,serve,archive").split(",");
   const filter = new RegExp(flag("filter", "."));
   const cores = cpus().length;
   const jobs = Number(flag("jobs", Math.max(1, Math.floor(cores / 2))));

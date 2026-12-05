@@ -35,9 +35,45 @@ impl super::Oracle<String> for JsTokenStream {
     }
 }
 
-struct PlainStrings<'a> {
-    ast: oxc::ast::builder::AstBuilder<'a>,
+fn unwrap_block<'a>(statement: &mut oxc::ast::ast::Statement<'a>) {
+    if let oxc::ast::ast::Statement::BlockStatement(block) = statement
+        && block.body.len() == 1
+        && !block.body[0].is_declaration()
+        && let Some(inner) = block.body.pop()
+    {
+        *statement = inner;
+    }
 }
+
+fn left_associate<'a>(
+    expression: &mut oxc::ast::ast::Expression<'a>,
+    ast: &oxc::ast::builder::AstBuilder<'a>,
+) {
+    let oxc::ast::ast::Expression::LogicalExpression(outer) = expression else {
+        return;
+    };
+    let mut right = outer.right.take_in(ast);
+    let same_operator = matches!(&right, oxc::ast::ast::Expression::LogicalExpression(inner) if inner.operator == outer.operator);
+    if let (true, oxc::ast::ast::Expression::LogicalExpression(inner)) = (same_operator, &mut right)
+    {
+        let first = outer.left.take_in(ast);
+        let second = inner.left.take_in(ast);
+        let third = inner.right.take_in(ast);
+        inner.left = first;
+        inner.right = second;
+        left_associate(&mut right, ast);
+        outer.left = right;
+        outer.right = third;
+    } else {
+        outer.right = right;
+    }
+}
+
+pub(crate) struct PlainStrings<'a> {
+    pub(crate) ast: oxc::ast::builder::AstBuilder<'a>,
+}
+
+use oxc::allocator::TakeIn;
 
 impl<'a> oxc::ast_visit::VisitMut<'a> for PlainStrings<'a> {
     fn visit_object_property(&mut self, property: &mut oxc::ast::ast::ObjectProperty<'a>) {
@@ -45,8 +81,39 @@ impl<'a> oxc::ast_visit::VisitMut<'a> for PlainStrings<'a> {
         oxc::ast_visit::walk_mut::walk_object_property(self, property);
     }
 
+    fn visit_call_expression(&mut self, call: &mut oxc::ast::ast::CallExpression<'a>) {
+        call.pure = false;
+        oxc::ast_visit::walk_mut::walk_call_expression(self, call);
+    }
+
+    fn visit_new_expression(&mut self, call: &mut oxc::ast::ast::NewExpression<'a>) {
+        call.pure = false;
+        oxc::ast_visit::walk_mut::walk_new_expression(self, call);
+    }
+
+    fn visit_statement(&mut self, statement: &mut oxc::ast::ast::Statement<'a>) {
+        oxc::ast_visit::walk_mut::walk_statement(self, statement);
+        use oxc::ast::ast::Statement;
+        let body = match statement {
+            Statement::IfStatement(node) => {
+                if let Some(alternate) = &mut node.alternate {
+                    unwrap_block(alternate);
+                }
+                &mut node.consequent
+            }
+            Statement::ForStatement(node) => &mut node.body,
+            Statement::ForInStatement(node) => &mut node.body,
+            Statement::ForOfStatement(node) => &mut node.body,
+            Statement::WhileStatement(node) => &mut node.body,
+            Statement::DoWhileStatement(node) => &mut node.body,
+            _ => return,
+        };
+        unwrap_block(body);
+    }
+
     fn visit_expression(&mut self, expression: &mut oxc::ast::ast::Expression<'a>) {
         oxc::ast_visit::walk_mut::walk_expression(self, expression);
+        left_associate(expression, &self.ast);
         if let oxc::ast::ast::Expression::TemplateLiteral(template) = expression
             && template.expressions.is_empty()
             && let [quasi] = template.quasis.as_slice()
@@ -171,6 +238,24 @@ pub fn default_attr(original: &str, candidate: &str) -> bool {
 impl super::Oracle<String> for Base64 {
     fn equivalent(&self, original: &String, candidate: &String) -> bool {
         base64(original, candidate)
+    }
+}
+
+#[doc = "Checks that a font `src` list only lost entries that repeat an earlier entry exactly."]
+pub struct FontSources;
+
+impl super::Oracle<String> for FontSources {
+    fn equivalent(&self, original: &String, candidate: &String) -> bool {
+        font_sources(original, candidate)
+    }
+}
+
+#[doc = "Compares decoded payloads of data URLs that are not base64."]
+pub struct PercentData;
+
+impl super::Oracle<String> for PercentData {
+    fn equivalent(&self, original: &String, candidate: &String) -> bool {
+        percent_data(original, candidate)
     }
 }
 
@@ -328,8 +413,12 @@ fn webp_pixels(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     Some((decoded.width(), decoded.height(), rgba))
 }
 
+fn inert_chunk(tag: &[u8; 4]) -> bool {
+    matches!(tag, b"tEXt" | b"zTXt" | b"iTXt" | b"tIME")
+}
+
 pub(crate) fn webp_eligible(bytes: &[u8]) -> bool {
-    matches!(png_metadata(bytes), Some((8, 2 | 6, metadata)) if metadata.is_empty())
+    matches!(png_metadata(bytes), Some((8, 2 | 6, metadata)) if metadata.iter().all(|(tag, _)| inert_chunk(tag)))
 }
 
 pub(crate) fn png_recompress_eligible(bytes: &[u8]) -> bool {
@@ -363,7 +452,10 @@ pub fn image(input: &[u8], output: &[u8]) -> bool {
         (None, Some(meta)) => (output, input, meta),
         _ => return false,
     };
-    if metadata.0 != 8 || !matches!(metadata.1, 2 | 6) || !metadata.2.is_empty() {
+    if metadata.0 != 8
+        || !matches!(metadata.1, 2 | 6)
+        || !metadata.2.iter().all(|(tag, _)| inert_chunk(tag))
+    {
         return false;
     }
     let Ok(decoded) = image::load_from_memory_with_format(png, image::ImageFormat::Png) else {
@@ -662,6 +754,111 @@ pub fn base64(input: &str, output: &str) -> bool {
     matches!((decode(input), decode(output)), (Some(a), Some(b)) if a == b)
 }
 
+#[doc = "Checks that two non-base64 data URLs have the same header, the same fragment and the same percent-decoded payload, and that the candidate only uses characters that are safe in every attribute and CSS url() context."]
+pub fn percent_data(input: &str, output: &str) -> bool {
+    let parts = |s: &str| {
+        let (header, body) = s.split_once(',')?;
+        if !header.get(..5)?.eq_ignore_ascii_case("data:")
+            || header.to_ascii_lowercase().ends_with(";base64")
+        {
+            return None;
+        }
+        let (payload, fragment) = body
+            .split_once('#')
+            .map_or((body, None), |(payload, fragment)| {
+                (payload, Some(fragment))
+            });
+        Some((
+            header.to_string(),
+            payload.to_string(),
+            fragment.map(str::to_owned),
+        ))
+    };
+    let (Some((header_in, payload_in, fragment_in)), Some((header_out, payload_out, fragment_out))) =
+        (parts(input), parts(output))
+    else {
+        return false;
+    };
+    let escapes_ok = {
+        let bytes = payload_out.as_bytes();
+        let mut at = 0;
+        let mut ok = true;
+        while at < bytes.len() {
+            if bytes[at] == b'%' {
+                ok &= bytes
+                    .get(at + 1..at + 3)
+                    .is_some_and(|pair| pair.iter().all(u8::is_ascii_hexdigit));
+                at += 3;
+            } else {
+                ok &= bytes[at].is_ascii_alphanumeric() || b"-._~!*+,;:=@/".contains(&bytes[at]);
+                at += 1;
+            }
+        }
+        ok
+    };
+    header_in == header_out
+        && fragment_in == fragment_out
+        && payload_in.bytes().all(|byte| (0x21..=0x7e).contains(&byte))
+        && escapes_ok
+        && percent_encoding::percent_decode_str(&payload_in)
+            .eq(percent_encoding::percent_decode_str(&payload_out))
+}
+
+fn split_top_level_commas(list: &str) -> Option<Vec<&str>> {
+    let mut parts = Vec::new();
+    let mut depth = 0usize;
+    let mut quote = None;
+    let mut escaped = false;
+    let mut start = 0;
+    for (at, character) in list.char_indices() {
+        if let Some(open) = quote {
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == open {
+                quote = None;
+            }
+            continue;
+        }
+        match character {
+            '"' | '\'' => quote = Some(character),
+            '(' => depth += 1,
+            ')' => depth = depth.checked_sub(1)?,
+            ',' if depth == 0 => {
+                parts.push(list[start..at].trim());
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    if quote.is_some() || depth != 0 {
+        return None;
+    }
+    parts.push(list[start..].trim());
+    Some(parts)
+}
+
+#[doc = "Checks that the candidate `src` list is the original list without the entries that repeat an earlier entry exactly, and that it keeps at least one entry."]
+pub fn font_sources(original: &str, candidate: &str) -> bool {
+    let (Some(before), Some(after)) = (
+        split_top_level_commas(original),
+        split_top_level_commas(candidate),
+    ) else {
+        return false;
+    };
+    if before.iter().any(|entry| entry.is_empty()) || after.iter().any(|entry| entry.is_empty()) {
+        return false;
+    }
+    let mut expected: Vec<&str> = Vec::new();
+    for entry in &before {
+        if !expected.contains(entry) {
+            expected.push(entry);
+        }
+    }
+    expected.len() < before.len() && expected == after
+}
+
 fn sfnt(bytes: &[u8]) -> Option<Cow<'_, [u8]>> {
     match bytes.get(..4)? {
         b"wOF2" => Some(Cow::Owned(wuff::decompress_woff2(bytes).ok()?)),
@@ -784,6 +981,30 @@ mod tests {
     }
 
     #[test]
+    fn percent_data_accepts_only_equal_payloads_in_safe_form() {
+        let original = "data:text/css,a%7Bcolor%3Ared%7D";
+        assert!(percent_data(original, "data:text/css,a%7Bcolor:red%7D"));
+        assert!(!percent_data(original, "data:text/css,a%7Bcolor:blue%7D"));
+        assert!(!percent_data(original, "data:text/plain,a%7Bcolor:red%7D"));
+        assert!(!percent_data(original, "data:text/css,a{color:red}"));
+        assert!(!percent_data(original, "data:text/css,a%7Bcolor:red%7D#x"));
+        assert!(!percent_data("data:text/css,a#x", "data:text/css,a#y"));
+        assert!(!percent_data(original, "data:text/css,a%7Bcolor%3red%7D"));
+        assert!(!percent_data(original, "data:text/css,a%7Bcolor:red%7"));
+        assert!(!percent_data("data:;base64,YQ==", "data:;base64,YQ=="));
+        assert!(!percent_data("data:text/css,a b", "data:text/css,a%20b"));
+        assert!(!percent_data(
+            "data:text/css,a%0Ab",
+            "data:text/css,a
+b"
+        ));
+        assert!(!percent_data(
+            "data:text/css,a%0Ab",
+            "data:text/css,a%0Ab\""
+        ));
+    }
+
+    #[test]
     fn font_rejects_changed_tables() {
         let mut a = vec![0; 32];
         a[..4].copy_from_slice(b"OTTO");
@@ -834,6 +1055,23 @@ mod tests {
         };
         changed[offset] ^= 1;
         assert!(!font(&changed, &encoded));
+    }
+
+    #[test]
+    fn js_oracle_accepts_only_semantically_equal_shapes() {
+        let same = |a: &str, b: &str| js_token_stream(a, b);
+        assert!(same("a||(b||c);", "a||b||c;"));
+        assert!(same("a&&(b&&(c&&d));", "((a&&b)&&c)&&d;"));
+        assert!(same("if(a)if(b)c();else d();", "if(a){if(b)c();else d()}"));
+        assert!(same("for(;;)x();", "for(;;){x()}"));
+        assert!(same("/*#__PURE__*/f();", "f();"));
+        assert!(!same("a||(b&&c);", "a||b&&c||d;"));
+        assert!(!same("a||b||c;", "a||c||b;"));
+        assert!(!same("a+(b+c);", "a+b+c;"));
+        assert!(!same("a||(b&&c);", "(a||b)&&c;"));
+        assert!(!same("if(a){let x=1}", "if(a)let x=1;"));
+        assert!(!same("if(a){x();y()}", "if(a)x();"));
+        assert!(!same("if(a){function f(){}}", "if(a)function f(){}"));
     }
 
     #[test]

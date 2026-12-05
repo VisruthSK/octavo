@@ -1,11 +1,28 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 use data_url::DataUrl;
-use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
+use percent_encoding::{
+    AsciiSet, CONTROLS, NON_ALPHANUMERIC, percent_decode_str, percent_encode, utf8_percent_encode,
+};
 use std::fmt;
 
 use crate::ascii::starts_with_ignore_case;
 
 const TEXT: &AsciiSet = &CONTROLS.add(b'%').add(b'#').add(b'"').add(b'&');
+
+pub(crate) const RAW_IN_TEXT_URL: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~')
+    .remove(b'!')
+    .remove(b'*')
+    .remove(b'+')
+    .remove(b',')
+    .remove(b';')
+    .remove(b':')
+    .remove(b'=')
+    .remove(b'@')
+    .remove(b'/');
 
 pub(crate) const DATA_URL_PREFIX: &str = "data:";
 
@@ -122,10 +139,31 @@ pub(crate) fn normalize(uri: &str) -> Option<String> {
         return None;
     }
     let at = lower.find(";base64,")?;
+    if lower[..at].contains(',') {
+        return None;
+    }
     let tail = &uri[at + 8..];
     let (payload, fragment) = tail
         .split_once('#')
         .map_or((tail, ""), |(payload, _)| (payload, &tail[payload.len()..]));
     let canonical = STANDARD.encode(decode(uri)?.bytes);
     (canonical != payload).then(|| format!("{}{}{}", &uri[..at + 8], canonical, fragment))
+}
+
+pub(crate) fn normalize_text(uri: &str) -> Option<String> {
+    if !is_data_url(uri) {
+        return None;
+    }
+    let (header, body) = uri.split_once(',')?;
+    if header.to_ascii_lowercase().ends_with(";base64") {
+        return None;
+    }
+    let payload = body.split_once('#').map_or(body, |(payload, _)| payload);
+    let fragment = &body[payload.len()..];
+    if !payload.bytes().all(|byte| (0x21..=0x7e).contains(&byte)) {
+        return None;
+    }
+    let bytes: Vec<u8> = percent_decode_str(payload).collect();
+    let canonical = percent_encode(&bytes, RAW_IN_TEXT_URL).to_string();
+    (canonical.len() < payload.len()).then(|| format!("{header},{canonical}{fragment}"))
 }
