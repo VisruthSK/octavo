@@ -380,7 +380,7 @@ node verify/corpus.mjs --tier subset --browser
 node verify/corpus.mjs --tier full --browser --jobs 2
 ```
 
-The full tier runs all three levels and is slow, so CI splits it across 24 shards and runs it before every release tag. A sample of 71 documents runs on every push and pull request. See [`corpus/README.md`](corpus/README.md) for the format and how to add documents.
+The full tier runs all three levels and is slow, so CI splits it across 10 shards per engine and runs it on every push to main. A release tag is gated on the full corpus having passed on the tagged commit. A sample of 73 documents runs on every pull request. See [`corpus/README.md`](corpus/README.md) for the format and how to add documents.
 
 ## Releases
 

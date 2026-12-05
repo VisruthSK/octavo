@@ -17,8 +17,8 @@ Every document belongs to a tier. `subset` is a small sample that covers every c
 
 | Tier | Hand-written | Quarto | Runs |
 |---|---|---|---|
-| `subset` | 59 | 12 | On every push and pull request |
-| `full` | 259 | 453 | Before every release tag, split across 24 shards in CI |
+| `subset` | 59 | 12 | On every pull request |
+| `full` | 259 | 453 | On every push to main, split across 10 shards per engine in CI; a release tag requires that run to have passed |
 
 `subset` is chosen for difficulty first and diversity second. `hardest.json` pins the documents that must always be in the subset tier because they exposed bugs, including the hand-written seed fixtures that assert the corpus's earliest known failures. A test fails if a pinned id is missing from `selection.json` or is not in the subset tier.
 

@@ -16,7 +16,7 @@ allow-dirty = ["ci"]
 github-attestations = true
 # The gates run after the builds and before the GitHub Release is created. A failed gate stops the release.
 pr-run-mode = "skip"
-plan-jobs = ["./ci", "./corpus"]
+plan-jobs = ["./ci", "./corpus-gate"]
 github-build-setup = "../build-setup.yml"
 # Target platforms to build apps for (Rust target-triple syntax)
 targets = [
