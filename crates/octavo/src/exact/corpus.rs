@@ -69,6 +69,7 @@ fn exact_corpus_and_byte_price() {
         Transform::ShortenedCssValues,
         Transform::RemovedCssRules,
         Transform::NormalizedAttrQuotes,
+        Transform::DeduplicatedFontSource,
     ];
     let mut counts: BTreeMap<Transform, Counts> = transforms
         .into_iter()
