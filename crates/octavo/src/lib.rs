@@ -266,6 +266,7 @@ pub enum Rule {
     CssValuesShortened,
     CssRulesRemoved,
     AttrQuotesNormalized,
+    FontSourceDeduplicated,
 }
 
 impl Rule {
@@ -288,6 +289,7 @@ impl Rule {
             Rule::CssValuesShortened => Transform::ShortenedCssValues,
             Rule::CssRulesRemoved => Transform::RemovedCssRules,
             Rule::AttrQuotesNormalized => Transform::NormalizedAttrQuotes,
+            Rule::FontSourceDeduplicated => Transform::DeduplicatedFontSource,
         }
     }
 
@@ -309,7 +311,8 @@ impl Rule {
             | Rule::CssWhitespaceCollapsed
             | Rule::CssValuesShortened
             | Rule::CssRulesRemoved
-            | Rule::AttrQuotesNormalized => EvidenceClass::Exact,
+            | Rule::AttrQuotesNormalized
+            | Rule::FontSourceDeduplicated => EvidenceClass::Exact,
         }
     }
 }
@@ -333,6 +336,7 @@ impl From<Transform> for Rule {
             Transform::ShortenedCssValues => Rule::CssValuesShortened,
             Transform::RemovedCssRules => Rule::CssRulesRemoved,
             Transform::NormalizedAttrQuotes => Rule::AttrQuotesNormalized,
+            Transform::DeduplicatedFontSource => Rule::FontSourceDeduplicated,
         }
     }
 }
@@ -356,6 +360,7 @@ impl fmt::Display for Rule {
             Rule::CssValuesShortened => "css-values-shortened",
             Rule::CssRulesRemoved => "css-rules-removed",
             Rule::AttrQuotesNormalized => "attr-quotes-normalized",
+            Rule::FontSourceDeduplicated => "font-source-deduplicated",
         })
     }
 }
@@ -706,6 +711,8 @@ pub enum Transform {
     ShortenedCssValues,
     RemovedCssRules,
     NormalizedAttrQuotes,
+    #[doc = "A font source identical to an earlier one in the same `src` list was removed."]
+    DeduplicatedFontSource,
     /// Resources were compressed into one blob.
     Packed,
 }
@@ -728,6 +735,7 @@ impl fmt::Display for Transform {
             Transform::ShortenedCssValues => "css-values-shortened",
             Transform::RemovedCssRules => "css-rules-removed",
             Transform::NormalizedAttrQuotes => "attr-quotes-normalized",
+            Transform::DeduplicatedFontSource => "font-source-deduplicated",
             Transform::Packed => "packed",
         })
     }

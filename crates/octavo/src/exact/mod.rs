@@ -503,6 +503,24 @@ fn consider(
             return;
         }
     }
+    if let Some(candidate) = data::normalize_text(value) {
+        let proven = adopt(value.to_string(), candidate, &oracle::PercentData);
+        if proven.rejected() {
+            warnings.push(Warning::OracleRejected {
+                transform: Transform::NormalizedDataUrl,
+                target,
+            });
+        } else {
+            edits.push(Edit {
+                span,
+                text: proven.into_inner(),
+                transform: Transform::NormalizedDataUrl,
+                rule: Rule::from(Transform::NormalizedDataUrl),
+                target,
+            });
+        }
+        return;
+    }
     let Some(candidate) = data::normalize(value) else {
         return;
     };
@@ -583,6 +601,287 @@ fn minify_script(source: &str) -> Option<String> {
     (candidate.len() < source.len() && !candidate.contains("</script")).then_some(candidate)
 }
 
+fn font_source_lists<'i>(
+    parser: &mut Parser<'i, '_>,
+    in_font: bool,
+    lists: &mut Vec<Vec<Range<usize>>>,
+) -> Result<(), ParseError<'i, ()>> {
+    let mut font_rule = false;
+    let mut declaration_start = true;
+    let mut pending_src = false;
+    let mut entries: Option<Vec<Range<usize>>> = None;
+    let mut entry_start: Option<usize> = None;
+    let mut entry_end = 0;
+    loop {
+        let start = parser.position();
+        let Ok(token) = parser.next_including_whitespace_and_comments().cloned() else {
+            break;
+        };
+        if entries.is_some() {
+            match &token {
+                Token::WhiteSpace(_) | Token::Comment(_) => continue,
+                Token::Semicolon | Token::Comma => {
+                    if let (Some(list), Some(from)) = (entries.as_mut(), entry_start.take()) {
+                        list.push(from..entry_end);
+                    }
+                    if matches!(token, Token::Semicolon) {
+                        lists.extend(entries.take());
+                        declaration_start = true;
+                    }
+                    continue;
+                }
+                _ => {
+                    entry_start.get_or_insert(start.byte_index());
+                    if matches!(
+                        token,
+                        Token::Function(_)
+                            | Token::ParenthesisBlock
+                            | Token::SquareBracketBlock
+                            | Token::CurlyBracketBlock
+                    ) {
+                        parser.parse_nested_block(|inner| {
+                            while inner.next_including_whitespace_and_comments().is_ok() {}
+                            Ok::<_, ParseError<'i, ()>>(())
+                        })?;
+                    }
+                    entry_end = parser.position().byte_index();
+                    continue;
+                }
+            }
+        }
+        if in_font {
+            match &token {
+                Token::WhiteSpace(_) | Token::Comment(_) => {}
+                Token::Semicolon => {
+                    declaration_start = true;
+                    pending_src = false;
+                }
+                Token::Ident(name) if declaration_start => {
+                    declaration_start = false;
+                    pending_src = name.eq_ignore_ascii_case("src");
+                }
+                Token::Colon if pending_src => {
+                    entries = Some(Vec::new());
+                    pending_src = false;
+                }
+                _ => pending_src = false,
+            }
+        }
+        match token {
+            Token::AtKeyword(name) => font_rule = name.eq_ignore_ascii_case("font-face"),
+            Token::Semicolon => font_rule = false,
+            Token::CurlyBracketBlock => {
+                let child_font = in_font || font_rule;
+                font_rule = false;
+                parser.parse_nested_block(|inner| font_source_lists(inner, child_font, lists))?;
+            }
+            Token::Function(_) | Token::ParenthesisBlock | Token::SquareBracketBlock => {
+                parser.parse_nested_block(|inner| font_source_lists(inner, in_font, lists))?;
+            }
+            _ => {}
+        }
+    }
+    if let (Some(list), Some(from)) = (entries.as_mut(), entry_start.take()) {
+        list.push(from..entry_end);
+    }
+    lists.extend(entries.take());
+    Ok(())
+}
+
+fn deduplicate_font_sources(doc: &Doc, edits: &mut Vec<Edit>, warnings: &mut Vec<Warning>) {
+    let mut removals: Vec<Edit> = Vec::new();
+    for tag in doc.tags() {
+        let (Element::Style, Some(body)) = (tag.element, &tag.body) else {
+            continue;
+        };
+        let source = &doc.src()[body.clone()];
+        let mut input = ParserInput::new(source);
+        let mut parser = Parser::new(&mut input);
+        let mut lists = Vec::new();
+        if font_source_lists(&mut parser, false, &mut lists).is_err() {
+            continue;
+        }
+        for list in lists {
+            let absolute: Vec<Range<usize>> = list
+                .iter()
+                .map(|entry| body.start + entry.start..body.start + entry.end)
+                .collect();
+            let final_text = |entry: &Range<usize>| {
+                let mut inside: Vec<&Edit> = edits
+                    .iter()
+                    .filter(|edit| entry.start <= edit.span.start && edit.span.end <= entry.end)
+                    .collect();
+                inside.sort_by_key(|edit| edit.span.start);
+                let mut text = String::new();
+                let mut cursor = entry.start;
+                for edit in inside {
+                    if edit.span.start < cursor {
+                        return None;
+                    }
+                    text.push_str(&doc.src()[cursor..edit.span.start]);
+                    text.push_str(&edit.text);
+                    cursor = edit.span.end;
+                }
+                text.push_str(&doc.src()[cursor..entry.end]);
+                Some(text)
+            };
+            let Some(finals): Option<Vec<String>> = absolute.iter().map(final_text).collect()
+            else {
+                continue;
+            };
+            let mut kept: Vec<&String> = Vec::new();
+            let mut dropped = Vec::new();
+            for (index, text) in finals.iter().enumerate() {
+                if kept.contains(&text) {
+                    dropped.push(index);
+                } else {
+                    kept.push(text);
+                }
+            }
+            if dropped.is_empty() {
+                continue;
+            }
+            let mut ranges: Vec<Range<usize>> = dropped
+                .iter()
+                .map(|&index| absolute[index - 1].end..absolute[index].end)
+                .collect();
+            ranges.sort_by_key(|range| range.start);
+            if ranges.windows(2).any(|pair| pair[0].end > pair[1].start) {
+                continue;
+            }
+            let straddles = |edit: &Edit| {
+                ranges.iter().any(|range| {
+                    edit.span.start < range.end
+                        && range.start < edit.span.end
+                        && !(range.start <= edit.span.start && edit.span.end <= range.end)
+                })
+            };
+            if edits.iter().any(straddles) {
+                continue;
+            }
+            let joined = |texts: &[&String]| {
+                texts
+                    .iter()
+                    .map(|text| text.as_str())
+                    .collect::<Vec<_>>()
+                    .join(",")
+            };
+            let all: Vec<&String> = finals.iter().collect();
+            let proven = adopt(joined(&all), joined(&kept), &oracle::FontSources);
+            let target = Target::Resource(tag.label().to_string());
+            if proven.rejected() {
+                warnings.push(Warning::OracleRejected {
+                    transform: Transform::DeduplicatedFontSource,
+                    target,
+                });
+                continue;
+            }
+            edits.retain(|edit| {
+                !ranges
+                    .iter()
+                    .any(|range| range.start <= edit.span.start && edit.span.end <= range.end)
+            });
+            for range in ranges {
+                removals.push(Edit {
+                    span: range,
+                    text: String::new(),
+                    transform: Transform::DeduplicatedFontSource,
+                    rule: Rule::from(Transform::DeduplicatedFontSource),
+                    target: target.clone(),
+                });
+            }
+        }
+    }
+    edits.extend(removals);
+}
+
+fn nested_stylesheet(
+    value: &str,
+    span: Range<usize>,
+    target: Target,
+    options: &Options,
+    edits: &mut Vec<Edit>,
+    warnings: &mut Vec<Warning>,
+) -> bool {
+    if !data::is_data_url(value) {
+        return false;
+    }
+    let Some((header, body)) = value.split_once(',') else {
+        return false;
+    };
+    let mime = header[5..].split(';').next().unwrap_or("").trim();
+    let parameters: Vec<String> = header[5..]
+        .split(';')
+        .skip(1)
+        .map(|parameter| parameter.trim().to_ascii_lowercase())
+        .collect();
+    if !mime.eq_ignore_ascii_case("text/css")
+        || parameters
+            .iter()
+            .any(|parameter| parameter != "charset=utf-8")
+    {
+        return false;
+    }
+    let payload = body.split_once('#').map_or(body, |(payload, _)| payload);
+    let fragment = &body[payload.len()..];
+    if !payload.bytes().all(|byte| (0x21..=0x7e).contains(&byte)) {
+        return false;
+    }
+    let Ok(decoded) = percent_encoding::percent_decode_str(payload).decode_utf8() else {
+        return false;
+    };
+    let lowered = decoded.to_ascii_lowercase();
+    if decoded.starts_with('﻿') || lowered.contains("@charset") || lowered.contains("</style") {
+        return false;
+    }
+    let wrapped = format!("<style>{decoded}</style>");
+    let inner = Doc::new(&wrapped);
+    let (inner_edits, inner_warnings) = stage(&inner, options);
+    warnings.extend(inner_warnings);
+    let kept = crate::doc::Edits::new(inner_edits);
+    if kept.kept().is_empty() {
+        return false;
+    }
+    let rewritten = kept.apply(&wrapped);
+    let Some(css) = rewritten
+        .strip_prefix("<style>")
+        .and_then(|rest| rest.strip_suffix("</style>"))
+    else {
+        return false;
+    };
+    let expected = format!(
+        "{header},{}{fragment}",
+        percent_encoding::utf8_percent_encode(css, percent_encoding::NON_ALPHANUMERIC)
+    );
+    let Some(candidate) = data::normalize_text(&expected) else {
+        return false;
+    };
+    let candidate = if candidate.len() < expected.len() {
+        candidate
+    } else {
+        expected.clone()
+    };
+    if candidate.len() >= value.len() {
+        return false;
+    }
+    let proven = adopt(expected, candidate, &oracle::PercentData);
+    if proven.rejected() {
+        warnings.push(Warning::OracleRejected {
+            transform: Transform::NormalizedDataUrl,
+            target,
+        });
+        return false;
+    }
+    edits.push(Edit {
+        span,
+        text: proven.into_inner(),
+        transform: Transform::NormalizedDataUrl,
+        rule: Rule::from(Transform::NormalizedDataUrl),
+        target,
+    });
+    true
+}
+
 pub(crate) fn stage(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<Warning>) {
     let mut edits = Vec::new();
     let mut warnings = Vec::new();
@@ -626,6 +925,19 @@ pub(crate) fn stage(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<Warning>) {
                 continue;
             };
             let target = Target::Resource(tag.label().to_string());
+            if tag.element == Element::Link
+                && attr.name == AttrName::Href
+                && nested_stylesheet(
+                    &doc.src()[span.clone()],
+                    span.clone(),
+                    target.clone(),
+                    options,
+                    &mut edits,
+                    &mut warnings,
+                )
+            {
+                continue;
+            }
             let image = tag.element == Element::Img
                 && !tag.in_svg
                 && matches!(attr.name, AttrName::Src | AttrName::DataSrc);
@@ -826,6 +1138,7 @@ pub(crate) fn stage(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<Warning>) {
             }
         }
     }
+    deduplicate_font_sources(doc, &mut edits, &mut warnings);
     (edits, warnings)
 }
 
@@ -889,6 +1202,100 @@ mod tests {
         .write_image(&pixels, 128, 128, image::ExtendedColorType::Rgba8)
         .unwrap();
         bytes
+    }
+
+    fn with_chunk(png: &[u8], tag: &[u8; 4], data: &[u8]) -> Vec<u8> {
+        let crc = |bytes: &[u8]| {
+            let mut value = 0xffff_ffffu32;
+            for byte in bytes {
+                value ^= u32::from(*byte);
+                for _ in 0..8 {
+                    value = if value & 1 == 1 {
+                        (value >> 1) ^ 0xedb8_8320
+                    } else {
+                        value >> 1
+                    };
+                }
+            }
+            !value
+        };
+        let mut chunk = Vec::new();
+        chunk.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        chunk.extend_from_slice(tag);
+        chunk.extend_from_slice(data);
+        chunk.extend_from_slice(&crc(&[tag.as_slice(), data].concat()).to_be_bytes());
+        let mut out = png[..33].to_vec();
+        out.extend_from_slice(&chunk);
+        out.extend_from_slice(&png[33..]);
+        out
+    }
+
+    #[test]
+    fn webp_conversion_ignores_text_and_time_chunks_but_not_density_or_colour_chunks() {
+        let plain = png_image();
+        let text = with_chunk(&plain, b"tEXt", b"Software matplotlib");
+        let time = with_chunk(&plain, b"tIME", &[7, 234, 12, 4, 10, 20, 30]);
+        assert!(oracle::webp_eligible(&plain));
+        assert!(oracle::webp_eligible(&text));
+        assert!(oracle::webp_eligible(&time));
+        for tag in [b"pHYs", b"sRGB", b"gAMA", b"iCCP"] {
+            assert!(
+                !oracle::webp_eligible(&with_chunk(&plain, tag, &[0; 9])),
+                "{}",
+                String::from_utf8_lossy(tag)
+            );
+        }
+    }
+
+    #[test]
+    fn exact_drops_only_repeated_font_sources() {
+        let data = "data:font/woff2;base64,AAAA";
+        let html = format!(
+            "<html><head><style>@font-face{{font-family:a;src:url({data}) format(\"woff2\"),url({data}) format(\"woff2\"),url(other.woff) format(\"woff\")}}@font-face{{font-family:b;src:url({data}) format(\"woff2\"),url({data}) format(\"truetype\")}}</style></head></html>"
+        );
+        let out = crate::simplify(
+            &html,
+            crate::Options {
+                exact: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .pack(Mode::Exact)
+        .html;
+        assert_eq!(out.matches(data).count(), 3, "{out}");
+        assert!(out.contains("url(other.woff)"));
+        assert!(out.contains("format(\"truetype\")"));
+    }
+
+    #[test]
+    fn exact_keeps_font_sources_that_differ_or_stand_alone() {
+        let one = "data:font/woff2;base64,AAAA";
+        let two = "data:font/woff2;base64,BBBB";
+        let html = format!(
+            "<html><head><style>@font-face{{font-family:a;src:url({one}) format(\"woff2\")}}@font-face{{font-family:b;src:url({one}) format(\"woff2\"),url({two}) format(\"woff2\")}}</style></head></html>"
+        );
+        let out = crate::simplify(
+            &html,
+            crate::Options {
+                exact: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .pack(Mode::Exact)
+        .html;
+        assert_eq!(out.matches(one).count(), 2, "{out}");
+        assert_eq!(out.matches(two).count(), 1, "{out}");
+    }
+
+    #[test]
+    fn font_sources_oracle_accepts_only_removed_repeats() {
+        assert!(oracle::font_sources("a, b, a", "a, b"));
+        assert!(!oracle::font_sources("a, b, a", "b, a"));
+        assert!(!oracle::font_sources("a, b", "a"));
+        assert!(!oracle::font_sources("a, b", "a, b"));
+        assert!(!oracle::font_sources("a, b, a", "a"));
     }
 
     #[test]
@@ -1178,6 +1585,63 @@ mod tests {
     fn exact_leaves_inline_style_attributes_byte_for_byte() {
         let input = "<html><img style=\"top: 200px;  left: 0px; /* x */\" src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\"></html>";
         assert_eq!(optimize(input, Mode::Exact).unwrap().html, input);
+    }
+
+    #[test]
+    fn exact_shortens_percent_encoded_data_urls_only() {
+        let input =
+            "<html><link href=\"data:text/plain,a%2Eb%2Dc%3A%20d%23e#f\" rel=\"x y\"></html>";
+        let out = optimize(input, Mode::Exact).unwrap();
+        assert_eq!(
+            out.html,
+            "<html><link href=\"data:text/plain,a.b-c:%20d%23e#f\" rel=\"x y\"></html>"
+        );
+        let again = optimize(&out.html, Mode::Exact).unwrap();
+        assert_eq!(again.html, out.html);
+        for untouched in [
+            "<html><link href=\"data:text/plain,a b\" rel=\"x y\"></html>",
+            "<html><link href=\"data:text/plain,café\" rel=\"x y\"></html>",
+            "<html><link href=\"data:text/plain,a%0Ab\" rel=\"x y\"></html>",
+        ] {
+            assert_eq!(optimize(untouched, Mode::Exact).unwrap().html, untouched);
+        }
+    }
+
+    #[test]
+    fn exact_processes_the_stylesheet_inside_a_data_url_link() {
+        let css = "/* c */ a { color: red; margin: 0px }
+";
+        let encoded: String =
+            percent_encoding::utf8_percent_encode(css, percent_encoding::NON_ALPHANUMERIC)
+                .to_string();
+        let input =
+            format!("<html><link href=\"data:text/css,{encoded}\" rel=\"stylesheet\"></html>");
+        let out = optimize(&input, Mode::Exact).unwrap();
+        let payload = out
+            .html
+            .split("data:text/css,")
+            .nth(1)
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap();
+        let decoded = percent_encoding::percent_decode_str(payload)
+            .decode_utf8()
+            .unwrap();
+        assert!(!decoded.contains("/*"));
+        assert!(decoded.contains("color:red"));
+        assert!(out.html.len() < input.len());
+        for untouched in [
+            "<html><link href=\"data:text/css;charset=iso-8859-1,a%7Bcolor%3Ared%7D\" rel=\"stylesheet\"></html>",
+            "<html><link href=\"data:text/css,%40charset%20%22utf-8%22%3B%20a%20%7B%20color%3A%20red%20%7D\" rel=\"stylesheet\"></html>",
+            "<html><link href=\"data:text/css,%2F%2A%20%3C%2Fstyle%3E%20%2A%2F\" rel=\"stylesheet\"></html>",
+        ] {
+            let html = optimize(untouched, Mode::Exact).unwrap().html;
+            assert!(
+                !html.contains("a{color:red}") || html == untouched,
+                "{html}"
+            );
+        }
     }
 
     #[test]

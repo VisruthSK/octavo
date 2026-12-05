@@ -20,6 +20,7 @@ export const SCENARIO_SETS = {
     scenarios: ["desktop-light", "desktop-dark", "mobile", "tablet", "motion", "no-js", "print"],
     sweep: ["desktop-light", "desktop-dark", "mobile", "tablet"],
   },
+  exact: { scenarios: ["desktop-light", "mobile", "no-js"], sweep: ["desktop-light"] },
   portable: { scenarios: ["desktop-light", "mobile", "no-js"], sweep: ["desktop-light"] },
   archive: { scenarios: ["desktop-light", "mobile", "no-js"], sweep: ["desktop-light"] },
 };
