@@ -115,11 +115,10 @@ struct Optimize {
         short,
         long,
         value_name = "LEVEL",
-        default_value_t = Mode::default(),
         value_parser = value_parser!(Mode),
-        help = "How much to rewrite: exact uses provably semantics-preserving transforms; serve, portable and archive use heuristic optimization"
+        help = "How much to rewrite: exact uses provably semantics-preserving transforms; serve, portable and archive use heuristic optimization [default: exact]"
     )]
-    level: Mode,
+    level: Option<Mode>,
     #[arg(
         long,
         conflicts_with = "output",
@@ -390,13 +389,15 @@ fn main() -> ExitCode {
     } else {
         Compression::Balanced
     };
+    let requested_level = level;
+    let level = level.unwrap_or_default();
     let fetch_policy = if no_fetch {
         FetchPolicy::Offline
     } else {
         FetchPolicy::Fetch
     };
     let result = if input.is_dir() {
-        if level != Mode::default() {
+        if requested_level.is_some_and(|requested| requested != Mode::Serve) {
             Err(format!(
                 "--level {} works on one file, not a directory",
                 level
