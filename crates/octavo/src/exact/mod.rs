@@ -1009,6 +1009,49 @@ mod tests {
         bytes
     }
 
+    fn with_chunk(png: &[u8], tag: &[u8; 4], data: &[u8]) -> Vec<u8> {
+        let crc = |bytes: &[u8]| {
+            let mut value = 0xffff_ffffu32;
+            for byte in bytes {
+                value ^= u32::from(*byte);
+                for _ in 0..8 {
+                    value = if value & 1 == 1 {
+                        (value >> 1) ^ 0xedb8_8320
+                    } else {
+                        value >> 1
+                    };
+                }
+            }
+            !value
+        };
+        let mut chunk = Vec::new();
+        chunk.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        chunk.extend_from_slice(tag);
+        chunk.extend_from_slice(data);
+        chunk.extend_from_slice(&crc(&[tag.as_slice(), data].concat()).to_be_bytes());
+        let mut out = png[..33].to_vec();
+        out.extend_from_slice(&chunk);
+        out.extend_from_slice(&png[33..]);
+        out
+    }
+
+    #[test]
+    fn webp_conversion_ignores_text_and_time_chunks_but_not_density_or_colour_chunks() {
+        let plain = png_image();
+        let text = with_chunk(&plain, b"tEXt", b"Software matplotlib");
+        let time = with_chunk(&plain, b"tIME", &[7, 234, 12, 4, 10, 20, 30]);
+        assert!(oracle::webp_eligible(&plain));
+        assert!(oracle::webp_eligible(&text));
+        assert!(oracle::webp_eligible(&time));
+        for tag in [b"pHYs", b"sRGB", b"gAMA", b"iCCP"] {
+            assert!(
+                !oracle::webp_eligible(&with_chunk(&plain, tag, &[0; 9])),
+                "{}",
+                String::from_utf8_lossy(tag)
+            );
+        }
+    }
+
     #[test]
     fn exact_gates_png_and_webp() {
         let png = png_image();

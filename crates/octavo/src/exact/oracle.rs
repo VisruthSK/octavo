@@ -337,8 +337,12 @@ fn webp_pixels(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     Some((decoded.width(), decoded.height(), rgba))
 }
 
+fn inert_chunk(tag: &[u8; 4]) -> bool {
+    matches!(tag, b"tEXt" | b"zTXt" | b"iTXt" | b"tIME")
+}
+
 pub(crate) fn webp_eligible(bytes: &[u8]) -> bool {
-    matches!(png_metadata(bytes), Some((8, 2 | 6, metadata)) if metadata.is_empty())
+    matches!(png_metadata(bytes), Some((8, 2 | 6, metadata)) if metadata.iter().all(|(tag, _)| inert_chunk(tag)))
 }
 
 pub(crate) fn png_recompress_eligible(bytes: &[u8]) -> bool {
@@ -372,7 +376,10 @@ pub fn image(input: &[u8], output: &[u8]) -> bool {
         (None, Some(meta)) => (output, input, meta),
         _ => return false,
     };
-    if metadata.0 != 8 || !matches!(metadata.1, 2 | 6) || !metadata.2.is_empty() {
+    if metadata.0 != 8
+        || !matches!(metadata.1, 2 | 6)
+        || !metadata.2.iter().all(|(tag, _)| inert_chunk(tag))
+    {
         return false;
     }
     let Ok(decoded) = image::load_from_memory_with_format(png, image::ImageFormat::Png) else {
