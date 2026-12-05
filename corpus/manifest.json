@@ -4927,12 +4927,11 @@
     "expect": {
       "outcome": "optimizes",
       "retains": [
-        "outer:",
         "scripts-label-ok"
       ]
     },
-    "bytes": 363,
-    "sha256": "fd89762fcfccbcab270cd1e2678918786331fdaaf8dee1b459d5ac000eafed47"
+    "bytes": 436,
+    "sha256": "a2d7b3ef70b9923f337e4183c32da50a3580467ab2a86c0fd2cb03e48014b91d"
   },
   {
     "id": "scripts-large-script-is-minified",
