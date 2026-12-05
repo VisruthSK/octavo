@@ -503,6 +503,24 @@ fn consider(
             return;
         }
     }
+    if let Some(candidate) = data::normalize_text(value) {
+        let proven = adopt(value.to_string(), candidate, &oracle::PercentData);
+        if proven.rejected() {
+            warnings.push(Warning::OracleRejected {
+                transform: Transform::NormalizedDataUrl,
+                target,
+            });
+        } else {
+            edits.push(Edit {
+                span,
+                text: proven.into_inner(),
+                transform: Transform::NormalizedDataUrl,
+                rule: Rule::from(Transform::NormalizedDataUrl),
+                target,
+            });
+        }
+        return;
+    }
     let Some(candidate) = data::normalize(value) else {
         return;
     };
@@ -583,6 +601,93 @@ fn minify_script(source: &str) -> Option<String> {
     (candidate.len() < source.len() && !candidate.contains("</script")).then_some(candidate)
 }
 
+fn nested_stylesheet(
+    value: &str,
+    span: Range<usize>,
+    target: Target,
+    options: &Options,
+    edits: &mut Vec<Edit>,
+    warnings: &mut Vec<Warning>,
+) -> bool {
+    if !data::is_data_url(value) {
+        return false;
+    }
+    let Some((header, body)) = value.split_once(',') else {
+        return false;
+    };
+    let mime = header[5..].split(';').next().unwrap_or("").trim();
+    let parameters: Vec<String> = header[5..]
+        .split(';')
+        .skip(1)
+        .map(|parameter| parameter.trim().to_ascii_lowercase())
+        .collect();
+    if !mime.eq_ignore_ascii_case("text/css")
+        || parameters
+            .iter()
+            .any(|parameter| parameter != "charset=utf-8")
+    {
+        return false;
+    }
+    let payload = body.split_once('#').map_or(body, |(payload, _)| payload);
+    let fragment = &body[payload.len()..];
+    if !payload.bytes().all(|byte| (0x21..=0x7e).contains(&byte)) {
+        return false;
+    }
+    let Ok(decoded) = percent_encoding::percent_decode_str(payload).decode_utf8() else {
+        return false;
+    };
+    let lowered = decoded.to_ascii_lowercase();
+    if decoded.starts_with('﻿') || lowered.contains("@charset") || lowered.contains("</style") {
+        return false;
+    }
+    let wrapped = format!("<style>{decoded}</style>");
+    let inner = Doc::new(&wrapped);
+    let (inner_edits, inner_warnings) = stage(&inner, options);
+    warnings.extend(inner_warnings);
+    let kept = crate::doc::Edits::new(inner_edits);
+    if kept.kept().is_empty() {
+        return false;
+    }
+    let rewritten = kept.apply(&wrapped);
+    let Some(css) = rewritten
+        .strip_prefix("<style>")
+        .and_then(|rest| rest.strip_suffix("</style>"))
+    else {
+        return false;
+    };
+    let expected = format!(
+        "{header},{}{fragment}",
+        percent_encoding::utf8_percent_encode(css, percent_encoding::NON_ALPHANUMERIC)
+    );
+    let Some(candidate) = data::normalize_text(&expected) else {
+        return false;
+    };
+    let candidate = if candidate.len() < expected.len() {
+        candidate
+    } else {
+        expected.clone()
+    };
+    if candidate.len() >= value.len() {
+        return false;
+    }
+    let proven = adopt(expected, candidate, &oracle::PercentData);
+    if proven.rejected() {
+        warnings.push(Warning::OracleRejected {
+            transform: Transform::NormalizedDataUrl,
+            target,
+        });
+        return false;
+    }
+    edits.push(Edit {
+        span,
+        text: proven.into_inner(),
+        transform: Transform::NormalizedDataUrl,
+        rule: Rule::from(Transform::NormalizedDataUrl),
+        target,
+    });
+    true
+}
+
 pub(crate) fn stage(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<Warning>) {
     let mut edits = Vec::new();
     let mut warnings = Vec::new();
@@ -626,6 +731,19 @@ pub(crate) fn stage(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<Warning>) {
                 continue;
             };
             let target = Target::Resource(tag.label().to_string());
+            if tag.element == Element::Link
+                && attr.name == AttrName::Href
+                && nested_stylesheet(
+                    &doc.src()[span.clone()],
+                    span.clone(),
+                    target.clone(),
+                    options,
+                    &mut edits,
+                    &mut warnings,
+                )
+            {
+                continue;
+            }
             let image = tag.element == Element::Img
                 && !tag.in_svg
                 && matches!(attr.name, AttrName::Src | AttrName::DataSrc);
@@ -1178,6 +1296,63 @@ mod tests {
     fn exact_leaves_inline_style_attributes_byte_for_byte() {
         let input = "<html><img style=\"top: 200px;  left: 0px; /* x */\" src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\"></html>";
         assert_eq!(optimize(input, Mode::Exact).unwrap().html, input);
+    }
+
+    #[test]
+    fn exact_shortens_percent_encoded_data_urls_only() {
+        let input =
+            "<html><link href=\"data:text/plain,a%2Eb%2Dc%3A%20d%23e#f\" rel=\"x y\"></html>";
+        let out = optimize(input, Mode::Exact).unwrap();
+        assert_eq!(
+            out.html,
+            "<html><link href=\"data:text/plain,a.b-c:%20d%23e#f\" rel=\"x y\"></html>"
+        );
+        let again = optimize(&out.html, Mode::Exact).unwrap();
+        assert_eq!(again.html, out.html);
+        for untouched in [
+            "<html><link href=\"data:text/plain,a b\" rel=\"x y\"></html>",
+            "<html><link href=\"data:text/plain,café\" rel=\"x y\"></html>",
+            "<html><link href=\"data:text/plain,a%0Ab\" rel=\"x y\"></html>",
+        ] {
+            assert_eq!(optimize(untouched, Mode::Exact).unwrap().html, untouched);
+        }
+    }
+
+    #[test]
+    fn exact_processes_the_stylesheet_inside_a_data_url_link() {
+        let css = "/* c */ a { color: red; margin: 0px }
+";
+        let encoded: String =
+            percent_encoding::utf8_percent_encode(css, percent_encoding::NON_ALPHANUMERIC)
+                .to_string();
+        let input =
+            format!("<html><link href=\"data:text/css,{encoded}\" rel=\"stylesheet\"></html>");
+        let out = optimize(&input, Mode::Exact).unwrap();
+        let payload = out
+            .html
+            .split("data:text/css,")
+            .nth(1)
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap();
+        let decoded = percent_encoding::percent_decode_str(payload)
+            .decode_utf8()
+            .unwrap();
+        assert!(!decoded.contains("/*"));
+        assert!(decoded.contains("color:red"));
+        assert!(out.html.len() < input.len());
+        for untouched in [
+            "<html><link href=\"data:text/css;charset=iso-8859-1,a%7Bcolor%3Ared%7D\" rel=\"stylesheet\"></html>",
+            "<html><link href=\"data:text/css,%40charset%20%22utf-8%22%3B%20a%20%7B%20color%3A%20red%20%7D\" rel=\"stylesheet\"></html>",
+            "<html><link href=\"data:text/css,%2F%2A%20%3C%2Fstyle%3E%20%2A%2F\" rel=\"stylesheet\"></html>",
+        ] {
+            let html = optimize(untouched, Mode::Exact).unwrap().html;
+            assert!(
+                !html.contains("a{color:red}") || html == untouched,
+                "{html}"
+            );
+        }
     }
 
     #[test]
