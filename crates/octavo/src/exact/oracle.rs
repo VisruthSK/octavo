@@ -174,6 +174,15 @@ impl super::Oracle<String> for Base64 {
     }
 }
 
+#[doc = "Compares decoded payloads of data URLs that are not base64."]
+pub struct PercentData;
+
+impl super::Oracle<String> for PercentData {
+    fn equivalent(&self, original: &String, candidate: &String) -> bool {
+        percent_data(original, candidate)
+    }
+}
+
 #[doc = "Compares decoded sfnt tables."]
 pub struct Font;
 
@@ -662,6 +671,56 @@ pub fn base64(input: &str, output: &str) -> bool {
     matches!((decode(input), decode(output)), (Some(a), Some(b)) if a == b)
 }
 
+#[doc = "Checks that two non-base64 data URLs have the same header, the same fragment and the same percent-decoded payload, and that the candidate only uses characters that are safe in every attribute and CSS url() context."]
+pub fn percent_data(input: &str, output: &str) -> bool {
+    let parts = |s: &str| {
+        let (header, body) = s.split_once(',')?;
+        if !header.get(..5)?.eq_ignore_ascii_case("data:")
+            || header.to_ascii_lowercase().ends_with(";base64")
+        {
+            return None;
+        }
+        let (payload, fragment) = body
+            .split_once('#')
+            .map_or((body, None), |(payload, fragment)| {
+                (payload, Some(fragment))
+            });
+        Some((
+            header.to_string(),
+            payload.to_string(),
+            fragment.map(str::to_owned),
+        ))
+    };
+    let (Some((header_in, payload_in, fragment_in)), Some((header_out, payload_out, fragment_out))) =
+        (parts(input), parts(output))
+    else {
+        return false;
+    };
+    let escapes_ok = {
+        let bytes = payload_out.as_bytes();
+        let mut at = 0;
+        let mut ok = true;
+        while at < bytes.len() {
+            if bytes[at] == b'%' {
+                ok &= bytes
+                    .get(at + 1..at + 3)
+                    .is_some_and(|pair| pair.iter().all(u8::is_ascii_hexdigit));
+                at += 3;
+            } else {
+                ok &= bytes[at].is_ascii_alphanumeric() || b"-._~!*+,;:=@/".contains(&bytes[at]);
+                at += 1;
+            }
+        }
+        ok
+    };
+    header_in == header_out
+        && fragment_in == fragment_out
+        && payload_in.bytes().all(|byte| (0x21..=0x7e).contains(&byte))
+        && escapes_ok
+        && percent_encoding::percent_decode_str(&payload_in)
+            .eq(percent_encoding::percent_decode_str(&payload_out))
+}
+
 fn sfnt(bytes: &[u8]) -> Option<Cow<'_, [u8]>> {
     match bytes.get(..4)? {
         b"wOF2" => Some(Cow::Owned(wuff::decompress_woff2(bytes).ok()?)),
@@ -781,6 +840,30 @@ mod tests {
             super::super::adopt(original.clone(), "data:;base64,Yg==".to_string(), &Base64);
         assert!(proven.rejected());
         assert_eq!(proven.into_inner(), original);
+    }
+
+    #[test]
+    fn percent_data_accepts_only_equal_payloads_in_safe_form() {
+        let original = "data:text/css,a%7Bcolor%3Ared%7D";
+        assert!(percent_data(original, "data:text/css,a%7Bcolor:red%7D"));
+        assert!(!percent_data(original, "data:text/css,a%7Bcolor:blue%7D"));
+        assert!(!percent_data(original, "data:text/plain,a%7Bcolor:red%7D"));
+        assert!(!percent_data(original, "data:text/css,a{color:red}"));
+        assert!(!percent_data(original, "data:text/css,a%7Bcolor:red%7D#x"));
+        assert!(!percent_data("data:text/css,a#x", "data:text/css,a#y"));
+        assert!(!percent_data(original, "data:text/css,a%7Bcolor%3red%7D"));
+        assert!(!percent_data(original, "data:text/css,a%7Bcolor:red%7"));
+        assert!(!percent_data("data:;base64,YQ==", "data:;base64,YQ=="));
+        assert!(!percent_data("data:text/css,a b", "data:text/css,a%20b"));
+        assert!(!percent_data(
+            "data:text/css,a%0Ab",
+            "data:text/css,a
+b"
+        ));
+        assert!(!percent_data(
+            "data:text/css,a%0Ab",
+            "data:text/css,a%0Ab\""
+        ));
     }
 
     #[test]
