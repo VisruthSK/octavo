@@ -3,7 +3,7 @@
 Octavo makes Quarto HTML files smaller. Give it a rendered page and it writes one self-contained file that opens offline and renders the same. The page can come from `embed-resources: true` or from an ordinary render that links `site_libs` and `<name>_files`, which Octavo embeds first. A plain article shrinks 25 times (1.2 MB to 48 KB). Across Quarto's own 465 test documents the median shrinks 12.8 times. Documents whose weight is mostly images shrink about 2 times, because the images are most of the file.
 
 ```sh
-octavo report.html                          # writes report.min.html, changing nothing a browser can see, about 2 percent smaller
+octavo report.html                          # writes report.min.html, changing nothing a browser can see, about 1.4 times smaller on the corpus subset
 octavo report.html --level serve            # several times smaller, removes what the page does not use
 octavo deck.html small.html --lossy-images  # AVIF, much smaller, not pixel-exact
 octavo report.html --maximum                # slowest, smallest output. Not reccomended.
@@ -156,7 +156,7 @@ Everything else in the code only knows about HTML, CSS, JavaScript, fonts and im
 | `portable` | Smallest standalone file that still works with JavaScript off (Serve plus scripts and data compressed into one blob, styles stay real). |
 | `archive` | Smallest standalone file, needs JavaScript (everything including styles, SVG and images in the blob). |
 
-Output size shrinks in the order `exact`, `serve`, `portable`, `archive`. The sizes quoted on this page are for `serve` and `archive`, not for the default level. On the 12 documents of the corpus subset (34.3 MiB in total, chosen for difficulty), `exact` has a median shrink of 1.02 times and writes 33.7 MiB, `serve` has a median of 4.35 times and writes 10.7 MiB, and `archive` has a median of 6.18 times and writes 7.1 MiB. Choose `--level serve` or `--level archive` for the large savings. Directories (`octavo <directory>`) work at the `serve` level only.
+Output size shrinks in the order `exact`, `serve`, `portable`, `archive`. The sizes quoted on this page are for `serve` and `archive`, not for the default level. On the 12 documents of the corpus subset (34.3 MiB in total, chosen for difficulty), `exact` has a median shrink of 1.44 times and writes 25.4 MiB, `serve` has a median of 4.35 times and writes 10.7 MiB, and `archive` has a median of 6.18 times and writes 7.1 MiB. Choose `--level serve` or `--level archive` for the large savings. Directories (`octavo <directory>`) work at the `serve` level only.
 
 `--audit` prints what each step saves at the chosen level and writes nothing:
 
