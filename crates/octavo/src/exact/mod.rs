@@ -601,6 +601,200 @@ fn minify_script(source: &str) -> Option<String> {
     (candidate.len() < source.len() && !candidate.contains("</script")).then_some(candidate)
 }
 
+fn font_source_lists<'i>(
+    parser: &mut Parser<'i, '_>,
+    in_font: bool,
+    lists: &mut Vec<Vec<Range<usize>>>,
+) -> Result<(), ParseError<'i, ()>> {
+    let mut font_rule = false;
+    let mut declaration_start = true;
+    let mut pending_src = false;
+    let mut entries: Option<Vec<Range<usize>>> = None;
+    let mut entry_start: Option<usize> = None;
+    let mut entry_end = 0;
+    loop {
+        let start = parser.position();
+        let Ok(token) = parser.next_including_whitespace_and_comments().cloned() else {
+            break;
+        };
+        if entries.is_some() {
+            match &token {
+                Token::WhiteSpace(_) | Token::Comment(_) => continue,
+                Token::Semicolon | Token::Comma => {
+                    if let (Some(list), Some(from)) = (entries.as_mut(), entry_start.take()) {
+                        list.push(from..entry_end);
+                    }
+                    if matches!(token, Token::Semicolon) {
+                        lists.extend(entries.take());
+                        declaration_start = true;
+                    }
+                    continue;
+                }
+                _ => {
+                    entry_start.get_or_insert(start.byte_index());
+                    if matches!(
+                        token,
+                        Token::Function(_)
+                            | Token::ParenthesisBlock
+                            | Token::SquareBracketBlock
+                            | Token::CurlyBracketBlock
+                    ) {
+                        parser.parse_nested_block(|inner| {
+                            while inner.next_including_whitespace_and_comments().is_ok() {}
+                            Ok::<_, ParseError<'i, ()>>(())
+                        })?;
+                    }
+                    entry_end = parser.position().byte_index();
+                    continue;
+                }
+            }
+        }
+        if in_font {
+            match &token {
+                Token::WhiteSpace(_) | Token::Comment(_) => {}
+                Token::Semicolon => {
+                    declaration_start = true;
+                    pending_src = false;
+                }
+                Token::Ident(name) if declaration_start => {
+                    declaration_start = false;
+                    pending_src = name.eq_ignore_ascii_case("src");
+                }
+                Token::Colon if pending_src => {
+                    entries = Some(Vec::new());
+                    pending_src = false;
+                }
+                _ => pending_src = false,
+            }
+        }
+        match token {
+            Token::AtKeyword(name) => font_rule = name.eq_ignore_ascii_case("font-face"),
+            Token::Semicolon => font_rule = false,
+            Token::CurlyBracketBlock => {
+                let child_font = in_font || font_rule;
+                font_rule = false;
+                parser.parse_nested_block(|inner| font_source_lists(inner, child_font, lists))?;
+            }
+            Token::Function(_) | Token::ParenthesisBlock | Token::SquareBracketBlock => {
+                parser.parse_nested_block(|inner| font_source_lists(inner, in_font, lists))?;
+            }
+            _ => {}
+        }
+    }
+    if let (Some(list), Some(from)) = (entries.as_mut(), entry_start.take()) {
+        list.push(from..entry_end);
+    }
+    lists.extend(entries.take());
+    Ok(())
+}
+
+fn deduplicate_font_sources(doc: &Doc, edits: &mut Vec<Edit>, warnings: &mut Vec<Warning>) {
+    let mut removals: Vec<Edit> = Vec::new();
+    for tag in doc.tags() {
+        let (Element::Style, Some(body)) = (tag.element, &tag.body) else {
+            continue;
+        };
+        let source = &doc.src()[body.clone()];
+        let mut input = ParserInput::new(source);
+        let mut parser = Parser::new(&mut input);
+        let mut lists = Vec::new();
+        if font_source_lists(&mut parser, false, &mut lists).is_err() {
+            continue;
+        }
+        for list in lists {
+            let absolute: Vec<Range<usize>> = list
+                .iter()
+                .map(|entry| body.start + entry.start..body.start + entry.end)
+                .collect();
+            let final_text = |entry: &Range<usize>| {
+                let mut inside: Vec<&Edit> = edits
+                    .iter()
+                    .filter(|edit| entry.start <= edit.span.start && edit.span.end <= entry.end)
+                    .collect();
+                inside.sort_by_key(|edit| edit.span.start);
+                let mut text = String::new();
+                let mut cursor = entry.start;
+                for edit in inside {
+                    if edit.span.start < cursor {
+                        return None;
+                    }
+                    text.push_str(&doc.src()[cursor..edit.span.start]);
+                    text.push_str(&edit.text);
+                    cursor = edit.span.end;
+                }
+                text.push_str(&doc.src()[cursor..entry.end]);
+                Some(text)
+            };
+            let Some(finals): Option<Vec<String>> = absolute.iter().map(final_text).collect()
+            else {
+                continue;
+            };
+            let mut kept: Vec<&String> = Vec::new();
+            let mut dropped = Vec::new();
+            for (index, text) in finals.iter().enumerate() {
+                if kept.contains(&text) {
+                    dropped.push(index);
+                } else {
+                    kept.push(text);
+                }
+            }
+            if dropped.is_empty() {
+                continue;
+            }
+            let mut ranges: Vec<Range<usize>> = dropped
+                .iter()
+                .map(|&index| absolute[index - 1].end..absolute[index].end)
+                .collect();
+            ranges.sort_by_key(|range| range.start);
+            if ranges.windows(2).any(|pair| pair[0].end > pair[1].start) {
+                continue;
+            }
+            let straddles = |edit: &Edit| {
+                ranges.iter().any(|range| {
+                    edit.span.start < range.end
+                        && range.start < edit.span.end
+                        && !(range.start <= edit.span.start && edit.span.end <= range.end)
+                })
+            };
+            if edits.iter().any(straddles) {
+                continue;
+            }
+            let joined = |texts: &[&String]| {
+                texts
+                    .iter()
+                    .map(|text| text.as_str())
+                    .collect::<Vec<_>>()
+                    .join(",")
+            };
+            let all: Vec<&String> = finals.iter().collect();
+            let proven = adopt(joined(&all), joined(&kept), &oracle::FontSources);
+            let target = Target::Resource(tag.label().to_string());
+            if proven.rejected() {
+                warnings.push(Warning::OracleRejected {
+                    transform: Transform::DeduplicatedFontSource,
+                    target,
+                });
+                continue;
+            }
+            edits.retain(|edit| {
+                !ranges
+                    .iter()
+                    .any(|range| range.start <= edit.span.start && edit.span.end <= range.end)
+            });
+            for range in ranges {
+                removals.push(Edit {
+                    span: range,
+                    text: String::new(),
+                    transform: Transform::DeduplicatedFontSource,
+                    rule: Rule::from(Transform::DeduplicatedFontSource),
+                    target: target.clone(),
+                });
+            }
+        }
+    }
+    edits.extend(removals);
+}
+
 fn nested_stylesheet(
     value: &str,
     span: Range<usize>,
@@ -944,6 +1138,7 @@ pub(crate) fn stage(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<Warning>) {
             }
         }
     }
+    deduplicate_font_sources(doc, &mut edits, &mut warnings);
     (edits, warnings)
 }
 
@@ -1050,6 +1245,36 @@ mod tests {
                 String::from_utf8_lossy(tag)
             );
         }
+    }
+
+    #[test]
+    fn exact_drops_only_repeated_font_sources() {
+        let data = "data:font/woff2;base64,AAAA";
+        let html = format!(
+            "<html><head><style>@font-face{{font-family:a;src:url({data}) format(\"woff2\"),url({data}) format(\"woff2\"),url(other.woff) format(\"woff\")}}@font-face{{font-family:b;src:url({data}) format(\"woff2\"),url({data}) format(\"truetype\")}}</style></head></html>"
+        );
+        let out = crate::simplify(
+            &html,
+            crate::Options {
+                exact: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .pack(Mode::Exact)
+        .html;
+        assert_eq!(out.matches(data).count(), 3, "{out}");
+        assert!(out.contains("url(other.woff)"));
+        assert!(out.contains("format(\"truetype\")"));
+    }
+
+    #[test]
+    fn font_sources_oracle_accepts_only_removed_repeats() {
+        assert!(oracle::font_sources("a, b, a", "a, b"));
+        assert!(!oracle::font_sources("a, b, a", "b, a"));
+        assert!(!oracle::font_sources("a, b", "a"));
+        assert!(!oracle::font_sources("a, b", "a, b"));
+        assert!(!oracle::font_sources("a, b, a", "a"));
     }
 
     #[test]

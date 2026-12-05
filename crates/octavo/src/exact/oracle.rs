@@ -174,6 +174,15 @@ impl super::Oracle<String> for Base64 {
     }
 }
 
+#[doc = "Checks that a font `src` list only lost entries that repeat an earlier entry exactly."]
+pub struct FontSources;
+
+impl super::Oracle<String> for FontSources {
+    fn equivalent(&self, original: &String, candidate: &String) -> bool {
+        font_sources(original, candidate)
+    }
+}
+
 #[doc = "Compares decoded payloads of data URLs that are not base64."]
 pub struct PercentData;
 
@@ -726,6 +735,61 @@ pub fn percent_data(input: &str, output: &str) -> bool {
         && escapes_ok
         && percent_encoding::percent_decode_str(&payload_in)
             .eq(percent_encoding::percent_decode_str(&payload_out))
+}
+
+fn split_top_level_commas(list: &str) -> Option<Vec<&str>> {
+    let mut parts = Vec::new();
+    let mut depth = 0usize;
+    let mut quote = None;
+    let mut escaped = false;
+    let mut start = 0;
+    for (at, character) in list.char_indices() {
+        if let Some(open) = quote {
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == open {
+                quote = None;
+            }
+            continue;
+        }
+        match character {
+            '"' | '\'' => quote = Some(character),
+            '(' => depth += 1,
+            ')' => depth = depth.checked_sub(1)?,
+            ',' if depth == 0 => {
+                parts.push(list[start..at].trim());
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    if quote.is_some() || depth != 0 {
+        return None;
+    }
+    parts.push(list[start..].trim());
+    Some(parts)
+}
+
+#[doc = "Checks that the candidate `src` list is the original list without the entries that repeat an earlier entry exactly, and that it keeps at least one entry."]
+pub fn font_sources(original: &str, candidate: &str) -> bool {
+    let (Some(before), Some(after)) = (
+        split_top_level_commas(original),
+        split_top_level_commas(candidate),
+    ) else {
+        return false;
+    };
+    if before.iter().any(|entry| entry.is_empty()) || after.iter().any(|entry| entry.is_empty()) {
+        return false;
+    }
+    let mut expected: Vec<&str> = Vec::new();
+    for entry in &before {
+        if !expected.contains(entry) {
+            expected.push(entry);
+        }
+    }
+    expected.len() < before.len() && expected == after
 }
 
 fn sfnt(bytes: &[u8]) -> Option<Cow<'_, [u8]>> {
