@@ -1,0 +1,17 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "Octavo site fixture"
+  search:
+    location: navbar
+  navbar:
+    left:
+      - href: index.qmd
+      - href: about.qmd
+      - href: posts.qmd
+
+format:
+  html:
+    theme: cosmo

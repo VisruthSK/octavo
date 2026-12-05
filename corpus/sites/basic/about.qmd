@@ -1,0 +1,11 @@
+---
+title: About
+---
+
+## Section
+
+The about page links back to the [home page](index.qmd).
+
+| a | b |
+|---|---|
+| 1 | 2 |

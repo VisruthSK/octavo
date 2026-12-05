@@ -382,6 +382,46 @@ jobs:
           path: out/linked/report.md
           if-no-files-found: ignore
 
+  site:
+    name: Site mode
+    needs: [plan, build]
+    if: needs.plan.outputs.tier != 'select' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --init --ipc=host
+    timeout-minutes: 30
+    env:
+      HOME: /root
+      OCTAVO_BROWSER: chromium
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: verify/package-lock.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: octavo-binary
+          path: target/release
+      - run: chmod +x target/release/octavo
+      - run: npm ci
+        working-directory: verify
+      - run: |
+          curl -fsSL --retry 5 -o quarto.tar.gz https://github.com/quarto-dev/quarto-cli/releases/download/v1.11.9/quarto-1.11.9-linux-amd64.tar.gz
+          mkdir -p /opt/quarto
+          tar -xzf quarto.tar.gz -C /opt/quarto --strip-components=1
+          echo /opt/quarto/bin >> "$GITHUB_PATH"
+      - run: quarto render corpus/sites/basic
+      - run: target/release/octavo corpus/sites/basic/_site corpus/sites/basic/_site.min
+      - run: node site.mjs ../corpus/sites/basic/_site ../corpus/sites/basic/_site.min
+        working-directory: verify
+      - run: node search.mjs ../corpus/sites/basic/_site ../corpus/sites/basic/_site.min
+        working-directory: verify
+
   costs:
     name: Update shard costs
     needs: [plan, engines]
