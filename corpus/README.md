@@ -109,7 +109,7 @@ node verify/corpus.mjs --tier full --browser --filter '^css-'
 | Flag | Meaning |
 |---|---|
 | `--tier subset\|full` | Which tier to run. The default is `subset` |
-| `--levels serve,portable,archive` | Which levels to run. The default is `serve,archive` for `subset` and all three for `full` |
+| `--levels exact,serve,portable,archive` | Which levels to run. The default is `exact,serve,archive` for `subset` and all four for `full` |
 | `--browser` | Compare each optimized page with the original in the engine named by `OCTAVO_BROWSER` |
 | `--filter <regex>` | Run only documents whose id matches |
 | `--jobs <n>` | Documents processed at once |
