@@ -1,97 +1,522 @@
 {
-  "assets-corrupt-png": {
-    "chromium": 20,
+  "assets-avif-declared-png-bytes": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "assets-base64-with-a-missing-pad": {
+    "chromium": 30,
     "firefox": 30,
-    "webkit": 20
+    "webkit": 30
+  },
+  "assets-base64-with-an-extra-pad": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-base64-with-whitespace": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-corrupt-png": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-duplicated-images": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "assets-font-faces-with-unicode-ranges": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-font-in-a-data-uri-stylesheet": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
   },
   "assets-font-named-by-a-script-is-kept": {
-    "chromium": 20,
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "assets-font-referenced-through-a-custom-property": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-font-with-an-escaped-family-name": {
+    "chromium": 30,
     "firefox": 30,
     "webkit": 30
   },
   "assets-gif": {
-    "chromium": 20,
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "assets-gif-animated": {
+    "chromium": 30,
     "firefox": 30,
-    "webkit": 20
+    "webkit": 30
+  },
+  "assets-icon-font-with-corrupt-data": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-image-inside-an-inline-svg": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-image-with-width-and-height": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
   },
   "assets-inline-svg-with-a-script": {
-    "chromium": 20,
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "assets-inline-svg-with-a-style": {
+    "chromium": 30,
     "firefox": 30,
+    "webkit": 40
+  },
+  "assets-jpeg-baseline": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "assets-jpeg-large": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-large-image": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 40
+  },
+  "assets-many-images": {
+    "chromium": 30,
+    "firefox": 40,
     "webkit": 30
   },
   "assets-opaque-png-is-recompressed-as-png": {
-    "chromium": 20,
-    "firefox": 20,
-    "webkit": 20
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "assets-otf-with-corrupt-data": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
   },
   "assets-percent-encoded-png": {
-    "chromium": 20,
-    "firefox": 20,
-    "webkit": 20
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "assets-png-as-a-css-background": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-png-grayscale": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-png-in-a-data-src-attribute": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-png-in-a-srcset": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-png-interlaced": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
   },
   "assets-png-one-pixel": {
-    "chromium": 20,
-    "firefox": 30,
+    "chromium": 30,
+    "firefox": 40,
     "webkit": 20
   },
+  "assets-png-palette": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-png-palette-with-transparency": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "assets-png-sixteen-bit": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-png-truecolor": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "assets-png-with-a-charset-parameter": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-png-with-a-color-profile": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-png-with-a-gamma-chunk": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-png-with-a-text-chunk": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "assets-png-with-a-wrong-mime": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-png-with-alpha": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "assets-png-with-ancillary-chunks": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-svg-data-uri-image": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "assets-truncated-png": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-ttf-with-corrupt-data": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-two-fonts-one-used": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
   "assets-unused-font-face-is-dropped": {
-    "chromium": 20,
-    "firefox": 20,
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-webp-lossless": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "assets-woff-with-corrupt-data": {
+    "chromium": 30,
+    "firefox": 30,
     "webkit": 30
   },
   "assets-woff2-with-corrupt-data": {
-    "chromium": 20,
-    "firefox": 30,
-    "webkit": 20
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
   },
   "css-class-added-by-classlist-add": {
-    "chromium": 20,
-    "firefox": 30,
-    "webkit": 20
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
   },
   "css-class-built-by-concatenation": {
-    "chromium": 20,
+    "chromium": 30,
     "firefox": 30,
     "webkit": 30
   },
+  "css-class-built-in-a-template-literal": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "css-class-named-by-a-dataset-value": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
   "css-class-reachable-only-from-markup": {
-    "chromium": 20,
-    "firefox": 20,
-    "webkit": 20
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-class-set-with-set-attribute": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "css-container-query-block-survives": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
   },
   "css-custom-property-used-only-by-a-script-survives": {
-    "chromium": 20,
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "css-custom-property-used-only-by-another-property-survives": {
+    "chromium": 30,
     "firefox": 30,
-    "webkit": 20
+    "webkit": 30
+  },
+  "css-duplicate-rule-is-merged": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-empty-container-block-disappears": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
   },
   "css-empty-media-block-disappears": {
-    "chromium": 20,
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "css-empty-rule-is-removed": {
+    "chromium": 30,
     "firefox": 30,
-    "webkit": 20
+    "webkit": 30
+  },
+  "css-empty-supports-block-disappears": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-escaped-class-nothing-uses-is-removed": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "css-font-face-for-an-unused-family-is-dropped": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-font-face-used-by-a-rule-is-kept": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-huge-generated-stylesheet-is-pruned": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "css-id-nothing-mentions-is-removed": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-id-reachable-only-from-a-script-is-kept": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-import-of-a-data-url-is-kept": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-important-custom-property-keeps-its-priority": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-important-declaration-survives": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
   },
   "css-invalid-stylesheet-is-left-untouched": {
-    "chromium": 20,
+    "chromium": 30,
     "firefox": 30,
-    "webkit": 20
+    "webkit": 30
+  },
+  "css-keyframes-are-kept": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-layer-order-is-kept": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-legal-comment-is-kept": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "css-lone-webkit-backdrop-filter-stops-the-stylesheet": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
   },
   "css-media-block-survives-when-a-rule-survives": {
-    "chromium": 20,
+    "chromium": 30,
     "firefox": 30,
     "webkit": 20
   },
   "css-modern-selectors-and-at-rules-survive": {
-    "chromium": 20,
-    "firefox": 20,
-    "webkit": 20
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 40
+  },
+  "css-nested-rules-are-kept": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "css-plain-comment-is-removed": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-print-only-rule-is-kept": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "css-property-rule-is-kept": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-rule-inside-an-inline-svg-is-not-pruned": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "css-rule-with-a-has-selector-is-kept": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-rule-with-a-not-selector-is-kept": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-rule-with-a-where-selector-is-kept": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
   },
   "css-rule-with-an-attribute-selector-is-kept": {
-    "chromium": 20,
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "css-rule-with-an-is-selector-keeps-a-reachable-branch": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "css-selector-list-keeps-only-reachable-members": {
+    "chromium": 30,
     "firefox": 30,
-    "webkit": 20
+    "webkit": 30
+  },
+  "css-shadowed-rule-is-kept": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "css-supports-block-survives": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-tag-selector-for-a-tag-in-the-markup-is-kept": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-tag-selector-for-an-absent-tag-is-removed": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-unicode-escape-in-a-class-name-is-kept": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "css-unused-custom-property-is-removed": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "css-vendor-prefixed-property-is-kept": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "fonts-fira-sans-feature-settings": {
+    "chromium": 40,
+    "firefox": 50,
+    "webkit": 40
+  },
+  "fonts-fira-sans-small-caps-and-variants": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
   },
   "fonts-fira-sans-tabular-numbers": {
-    "chromium": 30,
+    "chromium": 40,
     "firefox": 50,
+    "webkit": 40
+  },
+  "fonts-inter-feature-settings": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "fonts-inter-small-caps-and-variants": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 40
+  },
+  "fonts-inter-tabular-numbers": {
+    "chromium": 40,
+    "firefox": 60,
     "webkit": 40
   },
   "libs-bootstrap-css-framework": {
@@ -99,29 +524,124 @@
     "firefox": 1,
     "webkit": 1
   },
+  "libs-bootstrap-license-first": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
   "libs-bulma-framework": {
-    "chromium": 20,
+    "chromium": 30,
+    "firefox": 50,
+    "webkit": 30
+  },
+  "libs-bulma-helpers-used": {
+    "chromium": 30,
     "firefox": 30,
+    "webkit": 30
+  },
+  "libs-chartjs": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "libs-core-js-polyfill": {
+    "chromium": 40,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "libs-css-custom-properties-framework": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "libs-d3-and-three-together": {
+    "chromium": 30,
+    "firefox": 40,
     "webkit": 30
   },
   "libs-d3-chart": {
-    "chromium": 20,
-    "firefox": 30,
-    "webkit": 20
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
   },
-  "libs-jquery": {
-    "chromium": 20,
-    "firefox": 30,
-    "webkit": 20
+  "libs-datatables-with-jquery": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
   },
-  "libs-license-banners-all-kept": {
-    "chromium": 20,
+  "libs-framework-grid-retained": {
+    "chromium": 30,
     "firefox": 30,
     "webkit": 30
   },
-  "libs-moment": {
-    "chromium": 20,
+  "libs-handlebars": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "libs-icon-font-class-from-script": {
+    "chromium": 30,
     "firefox": 30,
+    "webkit": 30
+  },
+  "libs-icon-font-pseudo-before": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "libs-icon-font-unused-dropped": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "libs-icon-font-used-via-classes": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "libs-jquery": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "libs-jquery-plugin-countdown": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "libs-license-banners-all-kept": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "libs-lodash": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "libs-luxon": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "libs-modal-component-used": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "libs-moment": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "libs-nonminified-legal-comment-kept": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "libs-prism-highlight": {
+    "chromium": 30,
+    "firefox": 40,
     "webkit": 30
   },
   "libs-revealjs-deck-like": {
@@ -129,10 +649,55 @@
     "firefox": 1,
     "webkit": 1
   },
+  "libs-revealjs-notes-plugin": {
+    "chromium": 370,
+    "firefox": 380,
+    "webkit": 380
+  },
   "libs-svg-sprite-icons": {
     "chromium": 1,
     "firefox": 1,
     "webkit": 1
+  },
+  "libs-tailwind-media-queries-pruned": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "libs-tailwind-utilities": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "libs-text-webfont-layout": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "libs-three": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "libs-underscore": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "libs-vue": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "libs-webfont-awesome-layout": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 40
+  },
+  "libs-webfont-octicons": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
   },
   "linked-stylesheet-is-rejected": {
     "chromium": 1,
@@ -144,43 +709,208 @@
     "firefox": 1,
     "webkit": 1
   },
-  "parsing-comment-with-every-kind-of-tag": {
-    "chromium": 20,
+  "parsing-angle-bracket-inside-an-attribute": {
+    "chromium": 30,
     "firefox": 30,
-    "webkit": 20
+    "webkit": 30
+  },
+  "parsing-bidi-control-characters": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "parsing-boolean-and-empty-attributes": {
+    "chromium": 40,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "parsing-byte-order-mark": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-cdata-in-html-is-not-markup": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-cdata-in-svg-is-not-markup": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-comment-with-every-kind-of-tag": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-conditional-comment-is-left-alone": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
   },
   "parsing-crlf-line-endings": {
-    "chromium": 20,
+    "chromium": 30,
     "firefox": 30,
-    "webkit": 20
+    "webkit": 30
+  },
+  "parsing-downlevel-revealed-comment-is-left-alone": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-duplicated-ids": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "parsing-emoji-and-non-ascii-text": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-enormous-attribute-value": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-entity-laden-attribute-values": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
   },
   "parsing-fragment-without-html-is-rejected": {
     "chromium": 1,
     "firefox": 1,
     "webkit": 1
   },
-  "parsing-script-text-that-looks-like-markup": {
-    "chromium": 20,
+  "parsing-iframe-content-is-not-markup": {
+    "chromium": 30,
     "firefox": 30,
-    "webkit": 20
+    "webkit": 30
+  },
+  "parsing-mixed-case-tags-are-understood": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "parsing-mixed-line-endings": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-noscript-content-is-not-markup": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "parsing-plaintext-content-is-not-markup": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-script-text-that-looks-like-markup": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "parsing-script-with-a-close-tag-in-a-string": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "parsing-script-with-an-escaped-close-tag": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "parsing-self-closing-tags": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-single-quoted-attribute-values": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-stray-angle-brackets": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
   },
   "parsing-style-text-that-looks-like-markup": {
-    "chromium": 20,
-    "firefox": 20,
-    "webkit": 20
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-svg-content-is-not-markup": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-tags-with-odd-whitespace": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "parsing-template-content-is-not-markup": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
   },
   "parsing-textarea-content-is-not-markup": {
-    "chromium": 20,
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "parsing-three-thousand-deep-nesting": {
+    "chromium": 70,
+    "firefox": 80,
+    "webkit": 60
+  },
+  "parsing-title-content-is-not-markup": {
+    "chromium": 30,
     "firefox": 30,
-    "webkit": 20
+    "webkit": 30
   },
   "parsing-two-html-elements": {
-    "chromium": 20,
+    "chromium": 30,
     "firefox": 30,
-    "webkit": 20
+    "webkit": 30
+  },
+  "parsing-unquoted-attribute-values": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-unterminated-comment-at-end-of-file": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
   },
   "parsing-unterminated-script-at-end-of-file": {
-    "chromium": 20,
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "parsing-unterminated-style-at-end-of-file": {
+    "chromium": 50,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "parsing-unterminated-tag-at-end-of-file": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "parsing-very-long-line": {
+    "chromium": 150,
+    "firefox": 90,
+    "webkit": 180
+  },
+  "parsing-xmp-content-is-not-markup": {
+    "chromium": 30,
     "firefox": 30,
     "webkit": 30
   },
@@ -189,65 +919,2330 @@
     "firefox": 1,
     "webkit": 1
   },
-  "quarto-cli-crossrefs-all": {
-    "chromium": 140,
-    "firefox": 140,
-    "webkit": 240
+  "quarto-cli-ast-test-pandoc-native-raw-in-meta": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 50
   },
-  "quarto-cli-playwright-html-axe-standard-best-practice": {
+  "quarto-cli-ast-test-quarto-pandoc-json-raw": {
     "chromium": 50,
     "firefox": 50,
     "webkit": 50
   },
-  "quarto-cli-playwright-revealjs-links-id": {
-    "chromium": 200,
-    "firefox": 210,
-    "webkit": 220
+  "quarto-cli-ast-test-quarto-pandoc-native-raw": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
   },
-  "quarto-cli-reveal-aside-footnotes": {
+  "quarto-cli-callouts": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 90
+  },
+  "quarto-cli-crossrefs-all": {
+    "chromium": 160,
+    "firefox": 180,
+    "webkit": 270
+  },
+  "quarto-cli-crossrefs-all-docx": {
     "chromium": 120,
     "firefox": 130,
-    "webkit": 120
+    "webkit": 140
   },
-  "quarto-cli-reveal-mini-absolute": {
+  "quarto-cli-crossrefs-before-newcrossref-regression-tests-captions-margin-figure-div": {
     "chromium": 100,
-    "firefox": 110,
-    "webkit": 110
-  },
-  "quarto-cli-smoke-all-2023-12-04-annotate-decorated": {
-    "chromium": 130,
-    "firefox": 150,
+    "firefox": 100,
     "webkit": 160
   },
-  "quarto-cli-smoke-all-2024-09-26-issue-10894-2": {
-    "chromium": 170,
+  "quarto-cli-crossrefs-before-newcrossref-regression-tests-captions-no-margin-figure-div": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 70
+  },
+  "quarto-cli-crossrefs-before-newcrossref-regression-tests-figure-syntax-div": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 50
+  },
+  "quarto-cli-crossrefs-before-newcrossref-regression-tests-figure-syntax-img": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-crossrefs-before-newcrossref-regression-tests-figure-syntax-img-no-caption": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-crossrefs-before-newcrossref-regression-tests-figure-syntax-link": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-crossrefs-before-newcrossref-regression-tests-knitr-filename": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 90
+  },
+  "quarto-cli-crossrefs-before-newcrossref-regression-tests-listings": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-crossrefs-before-newcrossref-regression-tests-subfigures": {
+    "chromium": 90,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-crossrefs-before-newcrossref-regression-tests-subfigures-layout": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 80
+  },
+  "quarto-cli-crossrefs-before-newcrossref-regression-tests-subtables": {
+    "chromium": 90,
+    "firefox": 90,
+    "webkit": 90
+  },
+  "quarto-cli-crossrefs-before-newcrossref-regression-tests-tables-simple": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-crossrefs-chapters": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-crossrefs-editor-support-theorems": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-crossrefs-editor-support-unnumbered-crossrefs": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-crossrefs-equations": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-crossrefs-figure-syntax-div": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-crossrefs-figure-syntax-img": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-crossrefs-figure-syntax-img-no-caption": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 90
+  },
+  "quarto-cli-crossrefs-figure-syntax-link": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-crossrefs-listings": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-crossrefs-numbering": {
+    "chromium": 140,
+    "firefox": 140,
+    "webkit": 220
+  },
+  "quarto-cli-crossrefs-options": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 90
+  },
+  "quarto-cli-crossrefs-sections": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 70
+  },
+  "quarto-cli-crossrefs-syntax": {
+    "chromium": 120,
+    "firefox": 120,
+    "webkit": 130
+  },
+  "quarto-cli-crossrefs-tables": {
+    "chromium": 120,
+    "firefox": 140,
+    "webkit": 160
+  },
+  "quarto-cli-crossrefs-theorem-types": {
+    "chromium": 130,
+    "firefox": 130,
+    "webkit": 150
+  },
+  "quarto-cli-crossrefs-theorems": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-crossrefs-unresolved": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-crossrefs-v1-4-remarks-solutions": {
+    "chromium": 110,
+    "firefox": 120,
+    "webkit": 120
+  },
+  "quarto-cli-crossrefs-v1-4-tables-markdown-table-caption": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-crossrefs-v1-4-tables-rawtablecaption": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 70
+  },
+  "quarto-cli-date-fr": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-date-fr-ca": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-date-fr-fr": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-date-lastmodified": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-date-today": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-directives-pagebreak-minimal": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-directives-pagebreak-one-break": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-doc-layout-title-block": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 120
+  },
+  "quarto-cli-doc-layout-title-block-banner": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 130
+  },
+  "quarto-cli-doc-layout-title-block-no-title": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 60
+  },
+  "quarto-cli-doc-layout-title-block-none": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 110
+  },
+  "quarto-cli-doc-layout-title-block-orcid": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-extensions-install-placeholder": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-extensions-lexcorp-lexcorp": {
+    "chromium": 160,
     "firefox": 180,
     "webkit": 180
   },
-  "quarto-cli-smoke-all-2026-05-01-issue-14468-axe-revealjs": {
-    "chromium": 120,
+  "quarto-cli-extensions-owned-local-template": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-extensions-revealjs-bundle-preso": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 150
+  },
+  "quarto-cli-extensions-revealjs-simple-preso": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 160
+  },
+  "quarto-cli-globs-a": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-globs-sub1-a": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-globs-sub2-a": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-globs-sub3-a": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-globs-sub3-sub3-2-a": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-globs-sub3-sub3-2-sub3-2-1-sub3-2-1-1-a": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 40
+  },
+  "quarto-cli-inspect-not-a-project-doc": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-inspect-standalone-hello": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-jats-empty": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-manual-preview-14533-format-change-detection": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-manual-preview-plain": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-manual-publish-connect-cloud-revealjs-slides-slides": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 170
+  },
+  "quarto-cli-manual-publish-connect-cloud-single-doc-document": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-metadata-merge-cli-cli-metadata-file": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-minimal": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "quarto-cli-playwright-dashboard-axe-accessibility": {
+    "chromium": 100,
     "firefox": 130,
+    "webkit": 100
+  },
+  "quarto-cli-playwright-dashboard-axe-accessibility-dark": {
+    "chromium": 90,
+    "firefox": 100,
     "webkit": 130
   },
-  "quarto-cli-smoke-all-2026-07-13-issue-14684-dashboard": {
+  "quarto-cli-playwright-dashboard-axe-accessibility-pages": {
+    "chromium": 150,
+    "firefox": 180,
+    "webkit": 190
+  },
+  "quarto-cli-playwright-dashboard-axe-console": {
+    "chromium": 90,
+    "firefox": 100,
+    "webkit": 110
+  },
+  "quarto-cli-playwright-dashboard-axe-json": {
+    "chromium": 80,
+    "firefox": 100,
+    "webkit": 100
+  },
+  "quarto-cli-playwright-dashboard-code-annotation-highlight": {
+    "chromium": 90,
+    "firefox": 110,
+    "webkit": 120
+  },
+  "quarto-cli-playwright-dashboard-hash-navigation": {
+    "chromium": 160,
+    "firefox": 180,
+    "webkit": 190
+  },
+  "quarto-cli-playwright-embed-resources-issue-11860-main": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-playwright-html-axe-accessibility": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-playwright-html-axe-code-line-numbers": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-playwright-html-axe-console": {
+    "chromium": 50,
+    "firefox": 80,
+    "webkit": 50
+  },
+  "quarto-cli-playwright-html-axe-json": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 70
+  },
+  "quarto-cli-playwright-html-axe-no-best-practice": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-playwright-html-axe-overlay-scroll": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-playwright-html-axe-sort-order": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 70
+  },
+  "quarto-cli-playwright-html-axe-standard": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-playwright-html-axe-standard-best-practice": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-playwright-html-axe-standard-default-output": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 70
+  },
+  "quarto-cli-playwright-html-callout-code-copy-button": {
+    "chromium": 100,
+    "firefox": 120,
+    "webkit": 230
+  },
+  "quarto-cli-playwright-html-callouts-callout-spacing": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-playwright-html-code-annotation-copy-button": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-playwright-html-code-annotation-copy-button-font-size": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 60
+  },
+  "quarto-cli-playwright-html-code-annotation-copy-button-font-size-percent": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-playwright-html-code-annotation-copy-button-select": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-playwright-html-code-annotation-highlight": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 70
+  },
+  "quarto-cli-playwright-html-code-annotation-highlight-contrast": {
+    "chromium": 70,
+    "firefox": 90,
+    "webkit": 100
+  },
+  "quarto-cli-playwright-html-code-annotation-highlight-no-copy": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-playwright-html-code-annotation-highlight-scrolled": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 70
+  },
+  "quarto-cli-playwright-html-code-font-size": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-playwright-html-color-scheme-scroll-position": {
+    "chromium": 2650,
+    "firefox": 1750,
+    "webkit": 2450
+  },
+  "quarto-cli-playwright-html-color-scheme-toggle-banner": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-playwright-html-color-scheme-toggle-custom-layout": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 60
+  },
+  "quarto-cli-playwright-html-color-scheme-toggle-plain": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-playwright-html-dark-brand-syntax-highlighting-a11y-syntax-highlighting": {
+    "chromium": 80,
+    "firefox": 120,
+    "webkit": 160
+  },
+  "quarto-cli-playwright-html-dark-brand-syntax-highlighting-arrow-syntax-highlighting": {
+    "chromium": 90,
+    "firefox": 110,
+    "webkit": 130
+  },
+  "quarto-cli-playwright-html-dark-light-theme-custom-index": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-playwright-html-default-border-color": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-playwright-html-focus-ring-author-override": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-playwright-html-focus-ring-light-dark": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 90
+  },
+  "quarto-cli-playwright-html-hover-popups-dismiss": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-playwright-html-hover-popups-dismiss-select": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 70
+  },
+  "quarto-cli-playwright-html-mainfont-mainfont-1": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 40
+  },
+  "quarto-cli-playwright-html-mainfont-mainfont-2": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-playwright-html-mainfont-mainfont-3": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-playwright-html-math-katex-crossref-popup": {
     "chromium": 80,
     "firefox": 90,
     "webkit": 90
   },
-  "quarto-cli-smoke-all-lightbox-8697": {
+  "quarto-cli-playwright-html-mermaid-accessibility": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-playwright-html-scrollable-regions": {
+    "chromium": 100,
+    "firefox": 120,
+    "webkit": 150
+  },
+  "quarto-cli-playwright-html-scrollable-regions-labels": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-playwright-html-tables-markdown-tables": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 120
+  },
+  "quarto-cli-playwright-html-tables-markdown-tables-cap-bottom": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-playwright-html-tabsets-tabby-keyboard": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-playwright-html-unified-brand-light-dark-content": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 50
+  },
+  "quarto-cli-playwright-ojs-test-no-ojs": {
     "chromium": 50,
     "firefox": 50,
-    "webkit": 70
+    "webkit": 60
   },
-  "quarto-cli-syntax-test": {
-    "chromium": 580,
-    "firefox": 390,
-    "webkit": 360
+  "quarto-cli-playwright-revealjs-announcements": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 160
   },
-  "quarto-cli-text-highlighting-github-dark": {
+  "quarto-cli-playwright-revealjs-announcements-fragment-in-url": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 160
+  },
+  "quarto-cli-playwright-revealjs-axe-code-line-numbers": {
+    "chromium": 180,
+    "firefox": 180,
+    "webkit": 190
+  },
+  "quarto-cli-playwright-revealjs-brand-single": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 160
+  },
+  "quarto-cli-playwright-revealjs-brand-subdir-index": {
+    "chromium": 160,
+    "firefox": 160,
+    "webkit": 170
+  },
+  "quarto-cli-playwright-revealjs-callouts-callout-code-last": {
+    "chromium": 160,
+    "firefox": 170,
+    "webkit": 180
+  },
+  "quarto-cli-playwright-revealjs-callouts-custom-colors": {
+    "chromium": 160,
+    "firefox": 250,
+    "webkit": 160
+  },
+  "quarto-cli-playwright-revealjs-callouts-dracula-theme-tweaks": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 150
+  },
+  "quarto-cli-playwright-revealjs-code-annotation-highlight": {
+    "chromium": 170,
+    "firefox": 190,
+    "webkit": 160
+  },
+  "quarto-cli-playwright-revealjs-code-font-size": {
+    "chromium": 160,
+    "firefox": 160,
+    "webkit": 190
+  },
+  "quarto-cli-playwright-revealjs-hover-popups-dismiss": {
+    "chromium": 230,
+    "firefox": 240,
+    "webkit": 230
+  },
+  "quarto-cli-playwright-revealjs-hover-popups-dismiss-menu-no-keyboard": {
+    "chromium": 450,
+    "firefox": 230,
+    "webkit": 240
+  },
+  "quarto-cli-playwright-revealjs-image-announcements": {
+    "chromium": 180,
+    "firefox": 170,
+    "webkit": 180
+  },
+  "quarto-cli-playwright-revealjs-light-dark-content": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 160
+  },
+  "quarto-cli-playwright-revealjs-links-id": {
+    "chromium": 260,
+    "firefox": 260,
+    "webkit": 280
+  },
+  "quarto-cli-playwright-revealjs-logo-footer": {
+    "chromium": 160,
+    "firefox": 160,
+    "webkit": 170
+  },
+  "quarto-cli-playwright-revealjs-menu-button-label": {
+    "chromium": 120,
+    "firefox": 140,
+    "webkit": 150
+  },
+  "quarto-cli-playwright-revealjs-menu-delay-init": {
+    "chromium": 150,
+    "firefox": 150,
+    "webkit": 140
+  },
+  "quarto-cli-playwright-revealjs-menu-focus-order": {
+    "chromium": 160,
+    "firefox": 170,
+    "webkit": 170
+  },
+  "quarto-cli-playwright-revealjs-multiplex": {
+    "chromium": 4270,
+    "firefox": 3810,
+    "webkit": 4260
+  },
+  "quarto-cli-playwright-revealjs-offscreen-slides-focus": {
+    "chromium": 190,
+    "firefox": 190,
+    "webkit": 210
+  },
+  "quarto-cli-playwright-revealjs-scroll-view-activate": {
+    "chromium": 180,
+    "firefox": 180,
+    "webkit": 170
+  },
+  "quarto-cli-playwright-revealjs-speaker-view-a11y": {
+    "chromium": 180,
+    "firefox": 190,
+    "webkit": 180
+  },
+  "quarto-cli-playwright-revealjs-tabset-focus-order": {
+    "chromium": 400,
+    "firefox": 380,
+    "webkit": 390
+  },
+  "quarto-cli-playwright-revealjs-visibility-focus": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 160
+  },
+  "quarto-cli-render-output-dir-test": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-reveal-aside-footnotes": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 160
+  },
+  "quarto-cli-reveal-fragments": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 170
+  },
+  "quarto-cli-reveal-mini-absolute": {
+    "chromium": 120,
+    "firefox": 150,
+    "webkit": 130
+  },
+  "quarto-cli-reveal-mini-auto-animate": {
+    "chromium": 190,
+    "firefox": 180,
+    "webkit": 170
+  },
+  "quarto-cli-reveal-mini-auto-animate-code": {
+    "chromium": 190,
+    "firefox": 190,
+    "webkit": 190
+  },
+  "quarto-cli-reveal-mini-auto-animate-movement": {
+    "chromium": 190,
+    "firefox": 190,
+    "webkit": 170
+  },
+  "quarto-cli-reveal-mini-auto-animate-stack": {
+    "chromium": 220,
+    "firefox": 180,
+    "webkit": 190
+  },
+  "quarto-cli-reveal-mini-fragments": {
+    "chromium": 170,
+    "firefox": 190,
+    "webkit": 170
+  },
+  "quarto-cli-reveal-mini-fragments-nested": {
+    "chromium": 200,
+    "firefox": 210,
+    "webkit": 180
+  },
+  "quarto-cli-reveal-mini-stack": {
+    "chromium": 190,
+    "firefox": 180,
+    "webkit": 180
+  },
+  "quarto-cli-reveal-mini-zoom": {
+    "chromium": 120,
+    "firefox": 140,
+    "webkit": 140
+  },
+  "quarto-cli-scholar-test": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 90
+  },
+  "quarto-cli-self-contained-simple": {
     "chromium": 50,
     "firefox": 60,
     "webkit": 60
+  },
+  "quarto-cli-smoke-all-2022-09-30-crossref-false-crossref-false": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2022-10-06-issue-2228": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2022-10-11-issue-2765": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2022-10-14-invalid-highlight-theme": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2022-11-15-callout-icon-test": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2022-11-18-mermaid-themes-3328": {
+    "chromium": 70,
+    "firefox": 80,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2023-01-03-code-annote-hover": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2023-01-03-code-annote-select": {
+    "chromium": 70,
+    "firefox": 90,
+    "webkit": 110
+  },
+  "quarto-cli-smoke-all-2023-01-04-issue-3847": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-01-05-content-hidden": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-01-06-issue-3872": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-2023-01-23-reveal-config-quote-4063": {
+    "chromium": 120,
+    "firefox": 140,
+    "webkit": 130
+  },
+  "quarto-cli-smoke-all-2023-01-23-table-options": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-02-01-4174": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2023-02-13-dot-bug": {
+    "chromium": 70,
+    "firefox": 100,
+    "webkit": 90
+  },
+  "quarto-cli-smoke-all-2023-02-22-cite-as-only": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-02-22-no-cite-as": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-02-24-issue-4423": {
+    "chromium": 70,
+    "firefox": 80,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-2023-03-01-issue-4586": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-2023-03-03-article-layout-tabs-callouts-3280": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 90
+  },
+  "quarto-cli-smoke-all-2023-03-07-issue-2997": {
+    "chromium": 70,
+    "firefox": 80,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2023-03-08-revealjs-hash-number": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-2023-03-08-revealjs-hash-number-pandoc-style": {
+    "chromium": 160,
+    "firefox": 170,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-2023-03-28-remote-resources": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-2023-04-04-issue-5084": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-04-11-format-underscores": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2023-04-24-5286": {
+    "chromium": 90,
+    "firefox": 100,
+    "webkit": 120
+  },
+  "quarto-cli-smoke-all-2023-05-01-5377": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-05-03-5189": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2023-05-03-5368": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2023-05-09-5472": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-05-11-5507": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2023-05-16-5534": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-05-24-5657-raw": {
+    "chromium": 70,
+    "firefox": 80,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-2023-05-24-5661-html": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-05-24-unshortcode": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-05-25-callout-missing-title": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-05-25-escaped-shortcode-in-code": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-05-30-crossrefs-dataqmd": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2023-06-07-issue-5783": {
+    "chromium": 160,
+    "firefox": 170,
+    "webkit": 190
+  },
+  "quarto-cli-smoke-all-2023-07-24-code-annotation-false": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2023-08-22-issue-6584": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-09-11-6800": {
+    "chromium": 180,
+    "firefox": 170,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-2023-09-21-issue-6935": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2023-09-29-7079": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2023-10-02-6568": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2023-10-02-6853": {
+    "chromium": 160,
+    "firefox": 160,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-2023-10-04-content-hidden": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-10-10-issue-7187": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2023-10-10-issue-7187-b": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2023-10-17-issue-7259": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2023-10-18-7259c": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-10-18-7265": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-11-06-7466": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2023-11-10-7905": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2023-11-13-7534": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-11-14-7494": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-11-15-5403": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-11-27-7704": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2023-11-28-6866": {
+    "chromium": 120,
+    "firefox": 130,
+    "webkit": 140
+  },
+  "quarto-cli-smoke-all-2023-12-04-annotate-decorated": {
+    "chromium": 170,
+    "firefox": 190,
+    "webkit": 180
+  },
+  "quarto-cli-smoke-all-2023-12-06-canonical": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-12-08-7619": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2023-12-11-4376": {
+    "chromium": 80,
+    "firefox": 100,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2023-12-18-7945": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2024-01-03-issue-8086": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2024-01-17-8118": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2024-01-17-8316": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2024-01-29-8485": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2024-02-10-8670": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2024-02-12-8582-b": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2024-03-11-9041": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2024-03-14-9076": {
+    "chromium": 70,
+    "firefox": 90,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-2024-03-25-8770": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2024-03-27-9117-issue": {
+    "chromium": 120,
+    "firefox": 130,
+    "webkit": 140
+  },
+  "quarto-cli-smoke-all-2024-04-10-9179": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2024-04-11-9335": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2024-04-26-9365": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2024-05-03-9548": {
+    "chromium": 160,
+    "firefox": 160,
+    "webkit": 170
+  },
+  "quarto-cli-smoke-all-2024-05-14-placeholder-test": {
+    "chromium": 90,
+    "firefox": 90,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-2024-05-16-9701": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-2024-05-20-9724": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2024-05-21-9734-a": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2024-05-21-9734-b": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2024-05-21-9734-c": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2024-06-04-9796": {
+    "chromium": 70,
+    "firefox": 90,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2024-06-06-9903": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2024-06-07-9903-1": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2024-06-07-9903-2": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2024-06-07-9903-3": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2024-06-07-9903-5": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2024-06-12-8498": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-2024-06-20-10018": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2024-06-26-10100": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2024-07-02-10004": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2024-07-02-10004-d": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2024-07-19-10334": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-2024-08-27-issue-9821": {
+    "chromium": 160,
+    "firefox": 150,
+    "webkit": 160
+  },
+  "quarto-cli-smoke-all-2024-08-30-7715": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 160
+  },
+  "quarto-cli-smoke-all-2024-09-02-10657": {
+    "chromium": 270,
+    "firefox": 250,
+    "webkit": 280
+  },
+  "quarto-cli-smoke-all-2024-09-13-issue-10340": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-2024-09-24-issue-10870": {
+    "chromium": 120,
+    "firefox": 130,
+    "webkit": 130
+  },
+  "quarto-cli-smoke-all-2024-09-26-issue-10894-1": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2024-09-26-issue-10894-2": {
+    "chromium": 220,
+    "firefox": 220,
+    "webkit": 240
+  },
+  "quarto-cli-smoke-all-2024-09-30-issue-10936": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2024-10-03-logo-reveal-revealjs-logo": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 170
+  },
+  "quarto-cli-smoke-all-2024-10-22-11146": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-2024-10-22-issue-11121": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2024-10-23-7142-below": {
+    "chromium": 170,
+    "firefox": 160,
+    "webkit": 160
+  },
+  "quarto-cli-smoke-all-2024-10-23-7142-hover": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 160
+  },
+  "quarto-cli-smoke-all-2024-10-23-7142-select": {
+    "chromium": 160,
+    "firefox": 160,
+    "webkit": 180
+  },
+  "quarto-cli-smoke-all-2024-10-23-issue-8428": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-2024-10-29-9803": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-2024-11-04-issue-11303": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2024-11-14-issue-11401": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2024-11-14-issue-11441": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2024-12-17-issue-11699": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2025-01-08-7260": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2025-01-29-issue-11664": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2025-03-06-issue-12006": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2025-04-04-12295": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2025-04-11-issue-11338": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 90
+  },
+  "quarto-cli-smoke-all-2025-04-14-11665": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2025-05-13-issue-12727": {
+    "chromium": 70,
+    "firefox": 80,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-2025-05-18-issue12766-1": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2025-05-18-issue12766-2": {
+    "chromium": 420,
+    "firefox": 3360,
+    "webkit": 430
+  },
+  "quarto-cli-smoke-all-2025-05-18-issue12766-3": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2025-05-18-issue12766-4": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2025-06-12-issue-12919": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2025-07-10-13051": {
+    "chromium": 90,
+    "firefox": 100,
+    "webkit": 110
+  },
+  "quarto-cli-smoke-all-2025-07-16-kbd-crash": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2025-09-02-issue-13196": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2025-09-03-issue-12630": {
+    "chromium": 90,
+    "firefox": 90,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-2025-12-09-13775-html-variants": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-2025-12-22-markdown-engine-no-extension-subtrees": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2025-12-28-license-cc": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2025-12-28-license-copyright-inline": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2026-01-12-13249-highlight-style-none": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2026-01-19-13913": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2026-02-04-issue-13992-figure": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2026-02-04-issue-13992-listing": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-02-04-issue-13992-nested-callout": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-02-04-issue-13992-nested-tabset": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2026-02-04-issue-13992-plain": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2026-02-04-issue-13992-proof": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2026-02-04-issue-13992-table": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-02-04-issue-13992-theorem": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2026-02-11-14014": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2026-02-20-14061": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-02-20-issue-14065": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2026-02-20-issue-14065-var": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2026-02-23-issue-13776": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-03-05-14159": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2026-04-04-issue-14290": {
+    "chromium": 110,
+    "firefox": 120,
+    "webkit": 110
+  },
+  "quarto-cli-smoke-all-2026-05-01-issue-14468-axe-brand": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-05-01-issue-14468-axe-dashboard": {
+    "chromium": 90,
+    "firefox": 100,
+    "webkit": 120
+  },
+  "quarto-cli-smoke-all-2026-05-01-issue-14468-axe-no-brand": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2026-05-01-issue-14468-axe-revealjs": {
+    "chromium": 160,
+    "firefox": 220,
+    "webkit": 160
+  },
+  "quarto-cli-smoke-all-2026-07-13-issue-14684": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2026-07-13-issue-14684-custom-layout": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2026-07-13-issue-14684-dashboard": {
+    "chromium": 100,
+    "firefox": 110,
+    "webkit": 110
+  },
+  "quarto-cli-smoke-all-2026-07-13-issue-14684-theme-none": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2026-07-14-issue-11703": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-2026-07-14-issue-14687": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-09-22-issue-14770-code-preview-title": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2026-09-28-issue-14952": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-2026-10-02-katex-method-object": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2026-10-02-katex-method-string": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-10-13-issue-14891-index": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2026-10-14-scholar-metadata-escaping": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-2026-10-16-citation-title-bibtex-entity-literals": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-10-16-citation-title-block-scalar": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-10-16-citation-title-block-scalar-override": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2026-10-16-citation-title-empty-shortcode": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2026-10-16-citation-title-empty-shortcode-fallback": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-10-16-citation-title-entity-literals": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2026-10-16-citation-title-html-markup": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-10-16-citation-title-markdown": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-2026-10-16-citation-title-no-title": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-10-16-citation-title-override-empty": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-10-16-citation-title-shortcode": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-2026-10-19-14249": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 160
+  },
+  "quarto-cli-smoke-all-2026-10-19-issue-14882": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 90
+  },
+  "quarto-cli-smoke-all-2026-10-19-issue-14882-revealjs": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 160
+  },
+  "quarto-cli-smoke-all-2026-10-19-issue-14882-revealjs-mainfont": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-2026-10-27-issue-13669": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-2026-10-27-issue-15207": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-accessibility-axe-dashboard": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-accessibility-axe-disabled-dashboard": {
+    "chromium": 80,
+    "firefox": 100,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-accessibility-axe-disabled-html": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-accessibility-axe-disabled-revealjs": {
+    "chromium": 160,
+    "firefox": 160,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-accessibility-axe-false-dashboard": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 90
+  },
+  "quarto-cli-smoke-all-accessibility-axe-false-html": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-accessibility-axe-false-revealjs": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 170
+  },
+  "quarto-cli-smoke-all-accessibility-axe-html": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-accessibility-axe-revealjs": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 160
+  },
+  "quarto-cli-smoke-all-article-layout-margin-location-reference-location-margin": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-brand-color-background-light-only": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-brand-color-foreground-dark-only": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-brand-color-primary-dark-only": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-brand-logo-theme-dark-mode-brand-file-light-yes-dark-logo": {
+    "chromium": 100,
+    "firefox": 100,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-brand-logo-theme-dark-mode-yes-dark-logo": {
+    "chromium": 90,
+    "firefox": 100,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-brand-minimal-brand": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-brand-typography-load-fonts-without-use": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 90
+  },
+  "quarto-cli-smoke-all-brand-typography-source-sans-pro-source-sans-pro": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-callouts-a11y-issue-726": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-code-annotations-code-annotations-language-support": {
+    "chromium": 240,
+    "firefox": 240,
+    "webkit": 200
+  },
+  "quarto-cli-smoke-all-code-annotations-code-annotations-none": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-code-annotations-code-annotations-offset": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-conditional-content-meta": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-conditional-content-when-format": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-confluence-5815-confluence-links-to-file-attachments-not-supported": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-contents-shortcode-from-code-cell": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-crossrefs-float-docx-docx-float-1": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-crossrefs-float-docx-docx-float-3": {
+    "chromium": 100,
+    "firefox": 110,
+    "webkit": 120
+  },
+  "quarto-cli-smoke-all-crossrefs-float-docx-docx-float-4": {
+    "chromium": 100,
+    "firefox": 110,
+    "webkit": 120
+  },
+  "quarto-cli-smoke-all-crossrefs-float-docx-docx-float-caption-formatting-1": {
+    "chromium": 70,
+    "firefox": 110,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-crossrefs-float-docx-docx-listings-1": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-crossrefs-float-docx-docx-lst-cap-location-1": {
+    "chromium": 90,
+    "firefox": 110,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-crossrefs-float-docx-rawtablecaption": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-crossrefs-float-fig-cap": {
+    "chromium": 90,
+    "firefox": 70,
+    "webkit": 90
+  },
+  "quarto-cli-smoke-all-crossrefs-float-html-html-float-1": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 90
+  },
+  "quarto-cli-smoke-all-crossrefs-float-html-html-float-caption-formatting-1": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-crossrefs-float-html-html-listings-1": {
+    "chromium": 40,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-crossrefs-float-html-html-lst-cap-location-1": {
+    "chromium": 90,
+    "firefox": 100,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-crossrefs-float-html-rawtablecaption": {
+    "chromium": 30,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-crossrefs-float-revealjs-rawtablecaption": {
+    "chromium": 240,
+    "firefox": 250,
+    "webkit": 240
+  },
+  "quarto-cli-smoke-all-crossrefs-float-revealjs-revealjs-float-1": {
+    "chromium": 250,
+    "firefox": 250,
+    "webkit": 280
+  },
+  "quarto-cli-smoke-all-crossrefs-float-revealjs-revealjs-float-caption-formatting-1": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-crossrefs-float-revealjs-revealjs-listings-1": {
+    "chromium": 40,
+    "firefox": 70,
+    "webkit": 30
+  },
+  "quarto-cli-smoke-all-crossrefs-float-revealjs-revealjs-lst-cap-location-1": {
+    "chromium": 100,
+    "firefox": 100,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-crossrefs-tables-simple": {
+    "chromium": 130,
+    "firefox": 140,
+    "webkit": 140
+  },
+  "quarto-cli-smoke-all-crossrefs-theorem-proof-rendering-html": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-dark-mode-color-scheme-toggle-dashboard": {
+    "chromium": 110,
+    "firefox": 120,
+    "webkit": 140
+  },
+  "quarto-cli-smoke-all-dark-mode-color-scheme-toggle-fallback": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-dark-mode-dark-brand": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-dark-mode-light-brand": {
+    "chromium": 70,
+    "firefox": 80,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-dark-mode-light-theme": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-dark-mode-no-brand": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-dark-mode-no-dark-mode-comment-only-dark-only-brand": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-dark-mode-no-toggle-comment-only-dark-brand": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-dark-mode-no-toggle-without-dark": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-dark-mode-toggle-theme-dark-with-ignored-dark-brand": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-dashboard-1-card-content": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-dashboard-3-valuebox-static": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-dashboard-6-broken-example-card": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-fenced-div-reader-fixes-test-1": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-issues-3473-toc-side-body-body": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 110
+  },
+  "quarto-cli-smoke-all-issues-3473-toc-side-body-left": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-issues-3473-toc-side-body-left-body": {
+    "chromium": 70,
+    "firefox": 80,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-issues-3473-toc-side-body-left-body-id-collision": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-issues-3473-toc-side-body-right": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-smoke-all-issues-3473-toc-side-body-right-body": {
+    "chromium": 80,
+    "firefox": 80,
+    "webkit": 110
+  },
+  "quarto-cli-smoke-all-lightbox-8697": {
+    "chromium": 70,
+    "firefox": 70,
+    "webkit": 100
+  },
+  "quarto-cli-smoke-all-lightbox-pandoc-figure": {
+    "chromium": 60,
+    "firefox": 60,
+    "webkit": 90
+  },
+  "quarto-cli-smoke-all-mermaid-backticks": {
+    "chromium": 70,
+    "firefox": 80,
+    "webkit": 70
+  },
+  "quarto-cli-smoke-all-metadata-merge-format-key-precedence": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-metadata-merge-revealjs-controls-auto": {
+    "chromium": 160,
+    "firefox": 170,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-metadata-merge-revealjs-controls-boolean": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 160
+  },
+  "quarto-cli-smoke-all-pdf-standard-alt-test": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-pdf-standard-latex-pdfa1b": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-pdf-standard-latex-pdfa3b": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-pdf-standard-pdfa-2b": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 50
+  },
+  "quarto-cli-smoke-all-pdf-standard-pdfversion-numeric": {
+    "chromium": 50,
+    "firefox": 50,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-pdf-standard-ua1-definition-list": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-rawblock-features-pandoc-reader": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-revealjs-callout-id": {
+    "chromium": 240,
+    "firefox": 250,
+    "webkit": 250
+  },
+  "quarto-cli-smoke-all-revealjs-empty-blockquote": {
+    "chromium": 160,
+    "firefox": 170,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-revealjs-jump-to-slide": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 170
+  },
+  "quarto-cli-smoke-all-revealjs-scroll-view-scroll-view-absent": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-revealjs-scroll-view-scroll-view-activation-width": {
+    "chromium": 180,
+    "firefox": 180,
+    "webkit": 170
+  },
+  "quarto-cli-smoke-all-revealjs-scroll-view-scroll-view-config": {
+    "chromium": 150,
+    "firefox": 150,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-revealjs-scroll-view-scroll-view-defaults": {
+    "chromium": 180,
+    "firefox": 170,
+    "webkit": 170
+  },
+  "quarto-cli-smoke-all-revealjs-scroll-view-scroll-view-direct-view": {
+    "chromium": 190,
+    "firefox": 170,
+    "webkit": 190
+  },
+  "quarto-cli-smoke-all-revealjs-scroll-view-scroll-view-progress-auto": {
+    "chromium": 180,
+    "firefox": 170,
+    "webkit": 190
+  },
+  "quarto-cli-smoke-all-revealjs-scroll-view-scroll-view-progress-false": {
+    "chromium": 150,
+    "firefox": 150,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-revealjs-scroll-view-scroll-view-progress-true": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-revealjs-scroll-view-scroll-view-snap-false": {
+    "chromium": 190,
+    "firefox": 190,
+    "webkit": 170
+  },
+  "quarto-cli-smoke-all-revealjs-scroll-view-scroll-view-snap-proximity": {
+    "chromium": 180,
+    "firefox": 170,
+    "webkit": 180
+  },
+  "quarto-cli-smoke-all-revealjs-syntax-highlighting-idiomatic-warning": {
+    "chromium": 150,
+    "firefox": 170,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-revealjs-title-fancy-author-no-orcid": {
+    "chromium": 150,
+    "firefox": 160,
+    "webkit": 150
+  },
+  "quarto-cli-smoke-all-shortcodes-brand-logo-both": {
+    "chromium": 100,
+    "firefox": 90,
+    "webkit": 170
+  },
+  "quarto-cli-smoke-all-shortcodes-brand-logo-dark": {
+    "chromium": 70,
+    "firefox": 80,
+    "webkit": 120
+  },
+  "quarto-cli-smoke-all-shortcodes-brand-logo-light": {
+    "chromium": 90,
+    "firefox": 80,
+    "webkit": 170
+  },
+  "quarto-cli-smoke-all-shortcodes-brand-logo-unified-brand": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 230
+  },
+  "quarto-cli-smoke-all-shortcodes-brand-logo-unified-brand-both": {
+    "chromium": 80,
+    "firefox": 90,
+    "webkit": 180
+  },
+  "quarto-cli-smoke-all-shortcodes-brand-logo-unified-brand-nodark": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 110
+  },
+  "quarto-cli-smoke-all-shortcodes-kbd-plain": {
+    "chromium": 50,
+    "firefox": 70,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-shortcodes-meta-bad-data": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-smoke-all-shortcodes-shortcode-math": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
+  },
+  "quarto-cli-smoke-all-table-appearance": {
+    "chromium": 130,
+    "firefox": 150,
+    "webkit": 130
+  },
+  "quarto-cli-smoke-all-table-appearance-bottom-cap": {
+    "chromium": 160,
+    "firefox": 140,
+    "webkit": 200
+  },
+  "quarto-cli-smoke-all-table-list-table": {
+    "chromium": 100,
+    "firefox": 110,
+    "webkit": 110
+  },
+  "quarto-cli-syntax-test": {
+    "chromium": 590,
+    "firefox": 320,
+    "webkit": 550
+  },
+  "quarto-cli-templates-title-partial-html": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-test-singleformat-html": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 60
+  },
+  "quarto-cli-text-highlighting-dark": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-text-highlighting-default": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 60
+  },
+  "quarto-cli-text-highlighting-github-dark": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 70
+  },
+  "quarto-cli-text-highlighting-markdown-quarto-syntax": {
+    "chromium": 100,
+    "firefox": 150,
+    "webkit": 130
+  },
+  "quarto-cli-text-highlighting-user-complex": {
+    "chromium": 60,
+    "firefox": 70,
+    "webkit": 80
+  },
+  "quarto-cli-text-highlighting-user-simple": {
+    "chromium": 60,
+    "firefox": 80,
+    "webkit": 70
+  },
+  "quarto-cli-yaml-yaml-parse-dashes": {
+    "chromium": 50,
+    "firefox": 60,
+    "webkit": 40
   },
   "quarto-code-copy-button-keeps-clipboard": {
     "chromium": 1,
@@ -300,7 +3295,7 @@
     "webkit": 1
   },
   "runtime-built-class-names-survive": {
-    "chromium": 20,
+    "chromium": 30,
     "firefox": 30,
     "webkit": 30
   },
@@ -310,58 +3305,223 @@
     "webkit": 1
   },
   "script-text-inside-a-comment-is-left-alone": {
-    "chromium": 20,
-    "firefox": 30,
-    "webkit": 20
-  },
-  "scripts-inline-event-handler-is-kept": {
-    "chromium": 20,
-    "firefox": 30,
-    "webkit": 30
-  },
-  "scripts-json-data-block-is-left-alone": {
-    "chromium": 20,
-    "firefox": 30,
-    "webkit": 30
-  },
-  "scripts-license-banner-is-kept": {
-    "chromium": 20,
-    "firefox": 30,
-    "webkit": 20
-  },
-  "scripts-module-script-is-minified": {
-    "chromium": 20,
-    "firefox": 30,
-    "webkit": 20
-  },
-  "scripts-object-accessors-are-kept": {
-    "chromium": 20,
-    "firefox": 30,
-    "webkit": 30
-  },
-  "scripts-order-dependence-between-scripts": {
-    "chromium": 20,
-    "firefox": 30,
-    "webkit": 30
-  },
-  "scripts-regex-literal-keeps-its-pattern": {
-    "chromium": 20,
-    "firefox": 30,
-    "webkit": 20
-  },
-  "textarea-content-is-not-markup": {
     "chromium": 30,
     "firefox": 30,
     "webkit": 30
   },
+  "scripts-already-minified-script-is-left-alone": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-async-function-and-await": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-automatic-semicolon-insertion": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-class-private-fields": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-data-uri-module-is-inlined": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-defer-and-async-attributes-are-kept": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 40
+  },
+  "scripts-destructuring-and-spread": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "scripts-document-write-of-markup": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-duplicate-data-uri-module-is-not-inlined": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-element-with-entities-in-attributes": {
+    "chromium": 30,
+    "firefox": 50,
+    "webkit": 30
+  },
+  "scripts-eval-built-code": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-function-constructor": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "scripts-generator-function": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "scripts-html-comment-inside-a-script": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 40
+  },
+  "scripts-importmap-is-left-alone": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-inline-event-handler-is-kept": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "scripts-json-data-block-is-left-alone": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-labeled-statement": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-large-script-is-minified": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 40
+  },
+  "scripts-library-stays-when-another-script-mentions-it": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-license-banner-is-kept": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "scripts-many-tiny-scripts": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-module-script-is-minified": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "scripts-module-with-top-level-await": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-object-accessors-are-kept": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-optional-chaining-and-nullish-coalescing": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-order-dependence-between-scripts": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 40
+  },
+  "scripts-quarto-library-stays-when-the-markup-uses-it": {
+    "chromium": 30,
+    "firefox": 50,
+    "webkit": 30
+  },
+  "scripts-quarto-runtime-stub-replaces-a-dead-library": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-reading-its-own-source": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-reading-location-hash": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 50
+  },
+  "scripts-regex-literal-keeps-its-pattern": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-script-inside-an-inline-svg-is-left-alone": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "scripts-script-inside-noscript-is-left-alone": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "scripts-script-type-that-is-not-javascript": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
+  },
+  "scripts-source-map-comment": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-template-literal-with-a-closing-script-tag": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 40
+  },
+  "scripts-unicode-identifiers-and-strings": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
+  "scripts-unparseable-script-is-left-unchanged": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 40
+  },
+  "scripts-use-strict-directive": {
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 40
+  },
+  "textarea-content-is-not-markup": {
+    "chromium": 30,
+    "firefox": 40,
+    "webkit": 30
+  },
   "two-thousand-paragraphs": {
-    "chromium": 170,
-    "firefox": 170,
-    "webkit": 220
+    "chromium": 210,
+    "firefox": 210,
+    "webkit": 330
   },
   "unused-rules-are-pruned": {
-    "chromium": 20,
-    "firefox": 20,
-    "webkit": 20
+    "chromium": 30,
+    "firefox": 30,
+    "webkit": 30
   }
 }
