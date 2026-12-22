@@ -35,7 +35,7 @@ The first command checks the pinned list, hardness ordering, quotas, determinism
 
 The `engines` job repeats the browser comparison in Chromium, Firefox and WebKit over the whole tier, split across the same shards as the other jobs, with `OCTAVO_BROWSER` set to the engine. Every engine runs the same scenarios and the same checks, and failures are prefixed with the engine name.
 
-On a pull request the subset runs on 2 shards per engine. Browser verdicts from the last full run on main are reused when a document's original, output and verifier are all unchanged, so only changed outputs are compared again. The verifier's own tests run on a pull request only when the verifier, the corpus or the workflow changed, and always on main. The `Corpus` check passes only if every one of these jobs passed.
+On a pull request the subset runs on 2 shards per engine. One job renders the originals, and every other job uses that copy, which is cached until the pinned documents or `upstream.mjs` change. Browser captures of the subset's originals come from main as long as the verifier is the same. Browser verdicts from the last full run on main are reused when a document's original, output and verifier are all unchanged, so only changed outputs are compared again. The verifier's own tests run on a pull request only when the verifier, the corpus or the workflow changed, and always on main. The `Corpus` check passes only if every one of these jobs passed.
 
 ## Size baseline
 

@@ -80,6 +80,8 @@ jobs:
       linked_shards: ${{ steps.plan.outputs.linked_shards }}
       linked_count: ${{ steps.plan.outputs.linked_count }}
       verifier: ${{ steps.changes.outputs.verifier }}
+      originals: originals-${{ hashFiles('corpus/sources.json', 'corpus/selection.json', 'corpus/fonts.json', 'corpus/upstream.mjs') }}
+      captures: captures-${{ hashFiles('verify/*.mjs', 'verify/engines/*', 'verify/package-lock.json', 'corpus/*.mjs', 'corpus/selection.json', 'corpus/manifest.json', 'corpus/fonts.json') }}
       playwright: ${{ steps.playwright.outputs.version }}
     steps:
       - uses: actions/checkout@v7
@@ -193,9 +195,42 @@ jobs:
           path: target/release/octavo
           retention-days: 3
 
+  render:
+    name: Render the originals
+    needs: plan
+    if: needs.plan.outputs.tier != 'select'
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright }}-noble
+      options: --init --ipc=host
+    timeout-minutes: 60
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: originals
+        uses: actions/cache@v6
+        with:
+          path: |
+            corpus/.cache/rendered
+            corpus/.cache/fonts
+          key: ${{ needs.plan.outputs.originals }}
+      - if: steps.originals.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 5 -o quarto.tar.gz https://github.com/quarto-dev/quarto-cli/releases/download/v1.11.9/quarto-1.11.9-linux-amd64.tar.gz
+          mkdir -p /opt/quarto
+          tar -xzf quarto.tar.gz -C /opt/quarto --strip-components=1
+          echo /opt/quarto/bin >> "$GITHUB_PATH"
+      - if: steps.originals.outputs.cache-hit != 'true'
+        run: |
+          node corpus/build.mjs --check
+          node corpus/upstream.mjs --jobs 4
+
   engines:
     name: ${{ matrix.browser }} checks (${{ needs.plan.outputs.tier }}, shard ${{ matrix.shard }})
-    needs: [plan, build]
+    needs: [plan, build, render]
     if: needs.plan.outputs.tier != 'select'
     runs-on: ubuntu-24.04
     container:
@@ -234,22 +269,24 @@ jobs:
       - run: chmod +x target/release/octavo
       - run: npm ci
         working-directory: verify
-      - run: node corpus/build.mjs --check
-      - run: |
-          curl -fsSL --retry 5 -o quarto.tar.gz https://github.com/quarto-dev/quarto-cli/releases/download/v1.11.9/quarto-1.11.9-linux-amd64.tar.gz
-          mkdir -p /opt/quarto
-          tar -xzf quarto.tar.gz -C /opt/quarto --strip-components=1
-          echo /opt/quarto/bin >> "$GITHUB_PATH"
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
-          path: corpus/.cache
-          key: corpus-${{ needs.plan.outputs.tier }}-${{ matrix.shard }}-${{ needs.plan.outputs.engine_count }}-${{ hashFiles('corpus/sources.json', 'corpus/selection.json', 'corpus/fonts.json') }}
+          path: |
+            corpus/.cache/rendered
+            corpus/.cache/fonts
+          key: ${{ needs.plan.outputs.originals }}
+          fail-on-cache-miss: true
+      - run: node corpus/build.mjs --check
       - uses: actions/cache/restore@v6
         with:
           path: corpus/.cache/verdicts
           key: verdicts-${{ matrix.browser }}-${{ matrix.shard }}-${{ needs.plan.outputs.engine_count }}-${{ github.sha }}
           restore-keys: |
             verdicts-${{ matrix.browser }}-${{ matrix.shard }}-${{ needs.plan.outputs.engine_count }}-
+      - uses: actions/cache/restore@v6
+        with:
+          path: corpus/.cache/captures
+          key: ${{ needs.plan.outputs.captures }}
       - if: github.event_name == 'pull_request'
         uses: actions/cache/restore@v6
         with:
@@ -260,7 +297,6 @@ jobs:
         run: |
           mkdir -p corpus/.cache/verdicts
           find shared-verdicts -name '*.json' -exec cp -t corpus/.cache/verdicts {} +
-      - run: node corpus/upstream.mjs --jobs 2 --tier "$TIER" --shard "$SHARD"
       - env:
           INPUT_FILTER: ${{ inputs.filter || '.' }}
           OCTAVO_ARGS: ${{ inputs.octavo_args }}
@@ -277,7 +313,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: verdicts-${{ matrix.browser }}-${{ matrix.shard }}
-          path: corpus/.cache/verdicts
+          path: |
+            corpus/.cache/verdicts
+            corpus/.cache/captures
           retention-days: 3
           if-no-files-found: ignore
       - name: Diagnose one document
@@ -344,7 +382,7 @@ jobs:
 
   linked:
     name: Linked renders (${{ needs.plan.outputs.tier }}, shard ${{ matrix.shard }})
-    needs: [plan, build]
+    needs: [plan, build, render]
     if: needs.plan.outputs.tier != 'select' && (!inputs.engine_browser || inputs.engine_browser == 'all') && (!inputs.engine_shard || inputs.engine_shard == 'all')
     runs-on: ubuntu-24.04
     container:
@@ -380,17 +418,19 @@ jobs:
       - run: chmod +x target/release/octavo
       - run: npm ci
         working-directory: verify
-      - run: node corpus/build.mjs --check
       - run: |
           curl -fsSL --retry 5 -o quarto.tar.gz https://github.com/quarto-dev/quarto-cli/releases/download/v1.11.9/quarto-1.11.9-linux-amd64.tar.gz
           mkdir -p /opt/quarto
           tar -xzf quarto.tar.gz -C /opt/quarto --strip-components=1
           echo /opt/quarto/bin >> "$GITHUB_PATH"
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
-          path: corpus/.cache
-          key: corpus-${{ needs.plan.outputs.tier }}-${{ matrix.shard }}-${{ needs.plan.outputs.linked_count }}-${{ hashFiles('corpus/sources.json', 'corpus/selection.json', 'corpus/fonts.json') }}
-      - run: node corpus/upstream.mjs --jobs 2 --tier "$TIER" --shard "$SHARD"
+          path: |
+            corpus/.cache/rendered
+            corpus/.cache/fonts
+          key: ${{ needs.plan.outputs.originals }}
+          fail-on-cache-miss: true
+      - run: node corpus/build.mjs --check
       - env:
           INPUT_FILTER: ${{ inputs.filter || '.' }}
         run: node verify/linked.mjs --tier "$TIER" --browser --shard "$SHARD" --filter "$INPUT_FILTER"
@@ -444,13 +484,13 @@ jobs:
 
   result:
     name: Corpus
-    needs: [plan, build, engines, selftest, linked, sites]
+    needs: [plan, build, render, engines, selftest, linked, sites]
     if: always() && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:
-          REQUIRED: ${{ needs.plan.result }} ${{ needs.build.result }} ${{ needs.engines.result }} ${{ needs.linked.result }} ${{ needs.sites.result }}
+          REQUIRED: ${{ needs.plan.result }} ${{ needs.build.result }} ${{ needs.render.result }} ${{ needs.engines.result }} ${{ needs.linked.result }} ${{ needs.sites.result }}
           SELFTEST: ${{ needs.selftest.result }}
           VERIFIER: ${{ needs.plan.outputs.verifier }}
         run: |
@@ -507,10 +547,17 @@ jobs:
         if: github.event_name == 'push'
         with:
           pattern: verdicts-*
-          path: shared-verdicts
+          path: corpus/.cache
           merge-multiple: true
+      - if: github.event_name == 'push'
+        run: mv corpus/.cache/verdicts shared-verdicts
       - uses: actions/cache/save@v6
         if: github.event_name == 'push'
         with:
           path: shared-verdicts
           key: shared-verdicts-${{ github.run_id }}
+      - uses: actions/cache/save@v6
+        if: github.event_name == 'push'
+        with:
+          path: corpus/.cache/captures
+          key: ${{ needs.plan.outputs.captures }}
