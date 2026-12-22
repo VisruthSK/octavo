@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { buildCosts, COST_STEP, costOf, DEFAULT_FALLBACK_COST, mergeCosts, readCosts } from "./costs.mjs";
@@ -27,8 +28,7 @@ test("costOf uses costs table and documented fallbacks", () => {
 });
 
 test("buildCosts sums every capture phase of every scenario per document and engine and skips documents with no measured capture", () => {
-  const tmpDir = join(import.meta.dirname, ".tmp-test-costs");
-  rmSync(tmpDir, { recursive: true, force: true });
+  const tmpDir = mkdtempSync(join(tmpdir(), "octavo-costs-"));
   const report = (rows) => JSON.stringify(rows);
   const row = (id, ...scenarioPhases) => ({ id, scenarios: scenarioPhases.map((phases) => ({ metrics: { phases } })) });
   for (const [engine, rows] of Object.entries({
