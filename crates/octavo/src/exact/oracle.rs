@@ -205,7 +205,27 @@ pub(super) fn default_attr(original: &str, candidate: &str) -> bool {
         }
 }
 
-fn number_key(raw: &str, integer: bool) -> Option<String> {
+#[derive(Clone, Debug, PartialEq)]
+struct NumberKey<'i> {
+    sign: &'i str,
+    digits: String,
+    scale: i64,
+    integer: bool,
+    unit: &'i str,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum CssToken<'i> {
+    Space,
+    Custom,
+    End(char),
+    Number(NumberKey<'i>),
+    RawNumber(&'i str),
+    Color([u8; 8]),
+    Other(Token<'i>),
+}
+
+fn number_key(raw: &str, integer: bool) -> Option<NumberKey<'_>> {
     let bytes = raw.as_bytes();
     let mut at = usize::from(matches!(bytes.first(), Some(b'+' | b'-')));
     let sign = &raw[..at];
@@ -245,10 +265,13 @@ fn number_key(raw: &str, integer: bool) -> Option<String> {
     let scale = exponent
         .checked_sub(fraction)?
         .checked_add((digits.trim_start_matches('0').len() - trimmed.len()) as i64)?;
-    let unit_key = &raw[at..];
-    Some(format!(
-        "number:{sign}:{trimmed}:{scale}:{integer}:{unit_key}"
-    ))
+    Some(NumberKey {
+        sign,
+        digits: trimmed.to_string(),
+        scale,
+        integer,
+        unit: &raw[at..],
+    })
 }
 
 type PngChunk = ([u8; 4], Vec<u8>);
@@ -392,7 +415,7 @@ pub(super) fn image(input: &[u8], output: &[u8]) -> bool {
 
 fn css_tokens<'i>(
     parser: &mut Parser<'i, '_>,
-    output: &mut Vec<String>,
+    output: &mut Vec<CssToken<'i>>,
 ) -> Result<(), ParseError<'i, ()>> {
     loop {
         let start = parser.position();
@@ -404,10 +427,8 @@ fn css_tokens<'i>(
         }
         match token {
             Token::Comment(_) => {}
-            Token::WhiteSpace(_) => output.push("space".to_string()),
-            Token::Ident(ref name) if name.starts_with("--") => {
-                output.push(format!("custom:{name}"))
-            }
+            Token::WhiteSpace(_) => output.push(CssToken::Space),
+            Token::Ident(ref name) if name.starts_with("--") => output.push(CssToken::Custom),
             Token::Function(_)
             | Token::ParenthesisBlock
             | Token::SquareBracketBlock
@@ -417,103 +438,114 @@ fn css_tokens<'i>(
                     Token::SquareBracketBlock => ']',
                     _ => ')',
                 };
-                output.push(format!("{token:?}"));
+                output.push(CssToken::Other(token));
                 let start = parser.position();
                 parser.parse_nested_block(|inner| css_tokens(inner, output))?;
                 if !parser.slice_from(start).ends_with(close) {
                     return Err(parser.new_custom_error(()));
                 }
-                output.push(format!("end:{close}"));
+                output.push(CssToken::End(close));
             }
             Token::Number { int_value, .. }
             | Token::Percentage { int_value, .. }
             | Token::Dimension { int_value, .. } => {
                 let raw = parser.slice_from(start);
                 output.push(
-                    number_key(raw, int_value.is_some()).unwrap_or_else(|| format!("raw:{raw}")),
+                    number_key(raw, int_value.is_some())
+                        .map_or(CssToken::RawNumber(raw), CssToken::Number),
                 );
             }
-            _ => output.push(format!("{token:?}")),
+            token => output.push(CssToken::Other(token)),
         }
     }
     Ok(())
 }
 
-fn color_key(token: &str) -> Option<String> {
-    let value = token
-        .strip_prefix("IDHash(\"")
-        .or_else(|| token.strip_prefix("Hash(\""))?
-        .strip_suffix("\")")?;
-    if !value.bytes().all(|b| b.is_ascii_hexdigit()) {
+fn color_key(token: &CssToken) -> Option<[u8; 8]> {
+    let CssToken::Other(Token::Hash(digits) | Token::IDHash(digits)) = token else {
+        return None;
+    };
+    let digits = digits.as_bytes();
+    if !digits.iter().all(u8::is_ascii_hexdigit) {
         return None;
     }
-    let mut color = match value.len() {
-        3 | 4 => value
-            .chars()
-            .flat_map(|c| [c.to_ascii_lowercase(), c.to_ascii_lowercase()])
-            .collect::<String>(),
-        6 | 8 => value.to_ascii_lowercase(),
+    let mut color = [b'f'; 8];
+    match digits.len() {
+        3 | 4 => {
+            for (pair, digit) in color.chunks_mut(2).zip(digits) {
+                pair.fill(digit.to_ascii_lowercase());
+            }
+        }
+        6 | 8 => {
+            for (key, digit) in color.iter_mut().zip(digits) {
+                *key = digit.to_ascii_lowercase();
+            }
+        }
         _ => return None,
-    };
-    if color.len() == 6 {
-        color.push_str("ff");
     }
-    Some(format!("color:{color}"))
+    Some(color)
 }
 
-fn ends_declaration(rest: &[String]) -> bool {
+fn ends_declaration(rest: &[CssToken]) -> bool {
     let mut depth = 0usize;
     for token in rest {
-        match token.as_str() {
-            "CurlyBracketBlock" if depth == 0 => return false,
-            "Semicolon" if depth == 0 => return true,
-            "end:}" if depth == 0 => return true,
-            "end:)" | "end:]" | "end:}" => depth = depth.saturating_sub(1),
-            token
-                if token.starts_with("Function(")
-                    || token == "ParenthesisBlock"
-                    || token == "SquareBracketBlock"
-                    || token == "CurlyBracketBlock" =>
-            {
-                depth += 1
-            }
+        match token {
+            CssToken::Other(Token::CurlyBracketBlock) if depth == 0 => return false,
+            CssToken::Other(Token::Semicolon) | CssToken::End('}') if depth == 0 => return true,
+            CssToken::End(_) => depth = depth.saturating_sub(1),
+            CssToken::Other(
+                Token::Function(_)
+                | Token::ParenthesisBlock
+                | Token::SquareBracketBlock
+                | Token::CurlyBracketBlock,
+            ) => depth += 1,
             _ => {}
         }
     }
     false
 }
 
-fn normalize_css_tokens(tokens: &[String]) -> Vec<String> {
-    let mut result = Vec::new();
-    for (i, token) in tokens.iter().enumerate() {
-        let previous = i
-            .checked_sub(1)
-            .and_then(|n| tokens.get(n))
-            .map(String::as_str);
-        let next = tokens.get(i + 1).map(String::as_str);
-        if token == "space"
-            && (previous.is_none()
-                || next.is_none()
-                || matches!(
-                    previous,
-                    Some("CurlyBracketBlock" | "end:}" | "Semicolon" | "Comma" | "Colon")
-                )
-                || matches!(
-                    next,
-                    Some("CurlyBracketBlock" | "end:}" | "end:)" | "Semicolon" | "Comma")
-                ))
-        {
-            continue;
+fn is_removable_space(previous: Option<&CssToken>, next: Option<&CssToken>) -> bool {
+    matches!(
+        previous,
+        None | Some(
+            CssToken::Other(
+                Token::CurlyBracketBlock | Token::Semicolon | Token::Comma | Token::Colon
+            ) | CssToken::End('}')
+        )
+    ) || matches!(
+        next,
+        None | Some(
+            CssToken::Other(Token::CurlyBracketBlock | Token::Semicolon | Token::Comma)
+                | CssToken::End('}' | ')')
+        )
+    )
+}
+
+fn normalized<'a, 'i>(tokens: &'a [CssToken<'i>]) -> impl Iterator<Item = Cow<'a, CssToken<'i>>> {
+    tokens.iter().enumerate().filter_map(|(i, token)| {
+        let previous = i.checked_sub(1).and_then(|n| tokens.get(n));
+        if *token == CssToken::Space && is_removable_space(previous, tokens.get(i + 1)) {
+            return None;
         }
-        if ends_declaration(&tokens[i + 1..])
-            && let Some(color) = color_key(token)
-        {
-            result.push(color);
-            continue;
-        }
-        result.push(token.clone());
+        Some(match color_key(token) {
+            Some(color) if ends_declaration(&tokens[i + 1..]) => Cow::Owned(CssToken::Color(color)),
+            _ => Cow::Borrowed(token),
+        })
+    })
+}
+
+fn same_css_tokens(first: &str, second: &str) -> bool {
+    fn tokenize(source: &str) -> Option<Vec<CssToken<'_>>> {
+        let mut input = ParserInput::new(source);
+        let mut tokens = Vec::new();
+        css_tokens(&mut Parser::new(&mut input), &mut tokens).ok()?;
+        Some(tokens)
     }
-    result
+    let (Some(first), Some(second)) = (tokenize(first), tokenize(second)) else {
+        return false;
+    };
+    !first.contains(&CssToken::Custom) && normalized(&first).eq(normalized(&second))
 }
 
 pub(crate) fn removable_rules(source: &str) -> Option<Vec<std::ops::Range<usize>>> {
@@ -607,15 +639,7 @@ pub(super) fn css(input: &str, output: &str) -> bool {
     if input.contains("--") || output.contains("--") {
         return false;
     }
-    let tokenize = |s: &str| {
-        let mut input = ParserInput::new(s);
-        let mut parser = Parser::new(&mut input);
-        let mut tokens = Vec::new();
-        css_tokens(&mut parser, &mut tokens).ok()?;
-        Some(normalize_css_tokens(&tokens))
-    };
-    if matches!((tokenize(input), tokenize(output)), (Some(a), Some(b)) if a == b && !a.iter().any(|token| token.starts_with("custom:")))
-    {
+    if same_css_tokens(input, output) {
         return true;
     }
     let Some((reduced_input, _)) = reduce_css_rules(input) else {
@@ -627,7 +651,7 @@ pub(super) fn css(input: &str, output: &str) -> bool {
     if output_reductions != 0 {
         return false;
     }
-    matches!((tokenize(&reduced_input), tokenize(&reduced_output)), (Some(a), Some(b)) if a == b && !a.iter().any(|token| token.starts_with("custom:")))
+    same_css_tokens(&reduced_input, &reduced_output)
 }
 
 #[doc = "Checks that two data URLs have equal decoded payloads."]
