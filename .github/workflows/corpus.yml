@@ -457,6 +457,22 @@ jobs:
           for result in $REQUIRED; do test "$result" = success; done
           test "$SELFTEST" = success || { test "$SELFTEST" = skipped && test "$VERIFIER" = false; }
 
+  summary:
+    name: Corpus summary
+    needs: [plan, engines]
+    if: always() && needs.plan.outputs.tier != 'select'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: engines-report-*
+          path: reports
+      - run: node verify/merge-reports.mjs reports
+
   costs:
     name: Update shard costs and shared verdicts
     needs: [plan, engines]
