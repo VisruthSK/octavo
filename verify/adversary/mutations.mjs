@@ -265,6 +265,8 @@ window.addEventListener("DOMContentLoaded", () => {
 </body>
 </html>`;
 
+const withBoldText = (html) => html.replace("</body>", '<p style="font:700 40px OctavoTest">AAAA</p></body>');
+
 export const mutations = [
   {
     id: "css-drop-rule",
@@ -787,8 +789,8 @@ export const mutations = [
     family: "assets",
     name: "drop a font weight",
     create: (b) => ({
-      original: b.replace('@font-face {', '@font-face {\n  font-weight: 400 700;'),
-      mutated: b,
+      original: withBoldText(b).replace("font-weight: 400;", "font-weight: 400 700;"),
+      mutated: withBoldText(b),
     }),
   },
   {
@@ -855,6 +857,15 @@ export const mutations = [
     create: (b) => ({
       original: b,
       mutated: b.replace(".skip-link:focus {\n  top: 0;\n}", ".skip-link:focus {\n  top: 15px;\n}"),
+    }),
+  },
+  {
+    id: "state-hover-non-interactive",
+    family: "states",
+    name: "hover state on non-interactive element",
+    create: (b) => ({
+      original: b.replace("</style>", "#sibling-a:hover { color: rgb(255, 0, 0); }\n</style>"),
+      mutated: b,
     }),
   },
   {
