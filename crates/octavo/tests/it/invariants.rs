@@ -1,8 +1,9 @@
 use crate::common::{data_uri, page};
+use flate2::{Compression, write::ZlibEncoder};
 use octavo::{Mode, Options, optimize};
 use proptest::{prelude::*, test_runner::FileFailurePersistence};
 use regex::Regex;
-use std::sync::LazyLock;
+use std::{io::Write, sync::LazyLock};
 
 const MODES: [Mode; 4] = [Mode::Exact, Mode::Serve, Mode::Portable, Mode::Archive];
 
@@ -210,6 +211,118 @@ proptest! {
     #[test]
     fn a_torn_document_never_stops_the_optimizer(html in torn_document()) {
         survives(&html)?;
+    }
+}
+
+fn packed_as_woff(sfnt: &[u8]) -> Vec<u8> {
+    let tables = usize::from(u16::from_be_bytes([sfnt[4], sfnt[5]]));
+    let number = |at: usize| u32::from_be_bytes(sfnt[at..at + 4].try_into().unwrap());
+    let mut directory = Vec::new();
+    let mut data = Vec::new();
+    let data_start = WOFF_HEADER_LENGTH + 20 * tables;
+    for entry in (0..tables).map(|table| 12 + 16 * table) {
+        let (offset, length) = (number(entry + 8) as usize, number(entry + 12) as usize);
+        let table = &sfnt[offset..offset + length];
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
+        encoder.write_all(table).unwrap();
+        let compressed = encoder.finish().unwrap();
+        let stored = if compressed.len() < length {
+            &compressed
+        } else {
+            table
+        };
+        directory.extend_from_slice(&sfnt[entry..entry + 4]);
+        for value in [data_start + data.len(), stored.len(), length] {
+            directory.extend_from_slice(&(value as u32).to_be_bytes());
+        }
+        directory.extend_from_slice(&sfnt[entry + 4..entry + 8]);
+        data.extend_from_slice(stored);
+        data.resize(data.len().next_multiple_of(4), 0);
+    }
+    let mut woff = b"wOFF".to_vec();
+    woff.extend_from_slice(&sfnt[..4]);
+    woff.extend_from_slice(&((data_start + data.len()) as u32).to_be_bytes());
+    woff.extend_from_slice(&sfnt[4..6]);
+    woff.extend_from_slice(&[0, 0]);
+    woff.extend_from_slice(&(sfnt.len() as u32).to_be_bytes());
+    woff.resize(WOFF_HEADER_LENGTH, 0);
+    [woff, directory, data].concat()
+}
+
+const WOFF_HEADER_LENGTH: usize = 44;
+
+static EMOJI_WOFF: LazyLock<Vec<u8>> =
+    LazyLock::new(|| packed_as_woff(epaint_default_fonts::NOTO_EMOJI_REGULAR));
+static DEJAVU_WOFF: LazyLock<Vec<u8>> = LazyLock::new(|| packed_as_woff(dejavu::sans::regular()));
+
+fn real_fonts() -> [&'static [u8]; 6] {
+    [
+        epaint_default_fonts::NOTO_EMOJI_REGULAR,
+        epaint_default_fonts::EMOJI_ICON,
+        epaint_default_fonts::HACK_REGULAR,
+        dejavu::sans::regular(),
+        EMOJI_WOFF.as_slice(),
+        DEJAVU_WOFF.as_slice(),
+    ]
+}
+
+fn damaged_directory(original: &'static [u8]) -> impl Strategy<Value = Vec<u8>> {
+    proptest::collection::vec((0..400usize, any::<u8>()), 1..4).prop_map(move |changes| {
+        let mut bytes = original.to_vec();
+        for (at, value) in changes {
+            bytes[at] = value;
+        }
+        bytes
+    })
+}
+
+fn real_font() -> impl Strategy<Value = Vec<u8>> {
+    prop::sample::select(real_fonts().to_vec())
+        .prop_flat_map(|font| prop_oneof![damaged(font), damaged_directory(font)])
+}
+
+fn real_font_page(font: &[u8]) -> String {
+    let (mime, format) = if font.starts_with(b"wOFF") {
+        ("font/woff", "woff")
+    } else {
+        ("font/ttf", "truetype")
+    };
+    font_page(mime, format, font).replace("<p>x</p>", "<p>Text 123 \u{1F600}\u{2764}</p>")
+}
+
+fn options_with_quality(mode: Mode, quality: u8) -> Options {
+    let mut options = Options::new(mode);
+    options.tuning.woff2_quality = quality;
+    options
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 48, failure_persistence: Some(Box::new(FileFailurePersistence::Off)), ..ProptestConfig::default() })]
+
+    #[test]
+    fn a_damaged_real_font_never_stops_a_page(font in real_font()) {
+        let html = real_font_page(&font);
+        for mode in MODES {
+            if let Ok(out) = optimize(&html, &options_with_quality(mode, 1)) {
+                prop_assert!(out.html.len() <= html.len(), "{mode}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_intact_real_font_becomes_smaller_at_every_level() {
+    for (index, font) in real_fonts().into_iter().enumerate() {
+        let html = real_font_page(font);
+        for mode in MODES {
+            let out = optimize(&html, &options_with_quality(mode, 6)).unwrap();
+            assert!(
+                out.html.len() < html.len(),
+                "font {index} at {mode}: {} to {}",
+                html.len(),
+                out.html.len()
+            );
+        }
     }
 }
 
