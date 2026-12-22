@@ -13,7 +13,9 @@ export const placeholderStyle = true;
 export const pixel = { channel: 1, faint: 8, budget: 12 };
 export const noise = { pixels: 10383312, differing: 0, max: 0 };
 
-export const launch = ({ args, ...options } = {}) => launcher.launch(options);
+const decodeImagesAtFullSize = { "image.downscale-during-decode.enabled": false };
+
+export const launch = ({ args, ...options } = {}) => launcher.launch({ firefoxUserPrefs: decodeImagesAtFullSize, ...options });
 
 export const identity = (browser, { channel = "" } = {}) => {
   const path = launcher.executablePath();
