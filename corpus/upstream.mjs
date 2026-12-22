@@ -7,6 +7,7 @@ import { stripVTControlCharacters } from "node:util";
 import { cacheDirectory } from "./build.mjs";
 import { readCosts } from "./costs.mjs";
 import { featuresOf, selectStratified } from "./select.mjs";
+import { librariesOnly } from "./gate.mjs";
 import { shardSlice } from "./sharding.mjs";
 
 const quarto = process.env.QUARTO ?? "quarto";
@@ -109,13 +110,12 @@ export const featureOf = (path) => {
   return top === "smoke-all" ? `${top}/${next}` : top;
 };
 
-const offline = Object.fromEntries(["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"].map((name) => [name, "http://127.0.0.1:9"]));
-
-const render = (file, outputDirectory, embed = true) =>
-  new Promise((done) => {
+const render = async (file, outputDirectory, embed = true) => {
+  const env = { ...process.env, ...(await librariesOnly()) };
+  return new Promise((done) => {
     const child = spawn(quarto, ["render", file, ...(embed ? ["-M", "embed-resources:true"] : []), ...(outputDirectory ? ["--output-dir", outputDirectory] : [])], {
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, ...offline },
+      env,
     });
     let stderr = "";
     let timedOut = false;
@@ -130,6 +130,7 @@ const render = (file, outputDirectory, embed = true) =>
       done({ ok: code === 0, stderr, code, timedOut });
     });
   });
+};
 
 const directoryTurns = new Map();
 
