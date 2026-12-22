@@ -4,7 +4,7 @@ use proptest::{prelude::*, test_runner::FileFailurePersistence};
 use regex::Regex;
 use std::sync::LazyLock;
 
-const MODES: [Mode; 3] = [Mode::Serve, Mode::Portable, Mode::Archive];
+const MODES: [Mode; 4] = [Mode::Exact, Mode::Serve, Mode::Portable, Mode::Archive];
 
 static TARGETS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?is)<script\b.*?</script\s*>|<style\b.*?</style\s*>|<svg\b.*?</svg\s*>|<link\b[^>]*>|<img\b[^>]*>")
