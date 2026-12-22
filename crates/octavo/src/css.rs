@@ -267,6 +267,15 @@ fn print(
     Some(out)
 }
 
+pub(crate) fn is_legal_comment(inner: &str) -> bool {
+    inner.starts_with('!') || inner.contains("@license") || inner.contains("@preserve")
+}
+
+pub(crate) fn legal_comments(source: &str) -> Vec<String> {
+    let (_, notices) = mask_legal_comments(source, Licenses::Keep);
+    notices.split_inclusive("*/").map(str::to_string).collect()
+}
+
 fn mask_legal_comments(source: &str, licenses: Licenses) -> (String, String) {
     let b = source.as_bytes();
     let mut out = String::with_capacity(source.len());
@@ -278,9 +287,7 @@ fn mask_legal_comments(source: &str, licenses: Licenses) -> (String, String) {
                 Some(p) => (i + 4 + p, &source[i + 2..i + 2 + p]),
                 None => (source.len(), &source[i + 2..]),
             };
-            let legal =
-                inner.starts_with('!') || inner.contains("@license") || inner.contains("@preserve");
-            if legal {
+            if is_legal_comment(inner) {
                 out.push_str(&source[at..i]);
                 blank_comment(&source[i..end], &mut out);
                 if licenses == Licenses::Keep {

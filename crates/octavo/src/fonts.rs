@@ -256,7 +256,7 @@ pub(crate) fn woff2_file_subsets(
     bytes: &[u8],
     chars: &HashSet<char>,
     tuning: Tuning,
-) -> Option<Vec<u8>> {
+) -> Option<(Vec<u8>, Option<String>)> {
     transcode(
         bytes,
         Some(chars),
@@ -265,7 +265,7 @@ pub(crate) fn woff2_file_subsets(
         None,
         tuning,
     )
-    .map(|converted| converted.woff2)
+    .map(|converted| (converted.woff2, converted.notice))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
