@@ -806,14 +806,6 @@ pub(super) fn font_sources(original: &str, candidate: &str) -> bool {
     expected.len() < before.len() && expected == after
 }
 
-fn sfnt(bytes: &[u8]) -> Option<Cow<'_, [u8]>> {
-    match bytes.get(..4)? {
-        b"wOF2" => Some(Cow::Owned(wuff::decompress_woff2(bytes).ok()?)),
-        b"wOFF" => Some(Cow::Owned(wuff::decompress_woff1(bytes).ok()?)),
-        _ => Some(Cow::Borrowed(bytes)),
-    }
-}
-
 type SfntTable<'a> = ([u8; 4], &'a [u8]);
 type SfntTables<'a> = BTreeMap<[u8; 4], SfntTable<'a>>;
 
@@ -845,8 +837,12 @@ fn tables(bytes: &[u8]) -> Option<SfntTables<'_>> {
 
 #[doc = "Checks that two font containers decode to the same sfnt tables."]
 pub(super) fn font(input: &[u8], output: &[u8]) -> bool {
-    let Some(a) = sfnt(input) else { return false };
-    let Some(b) = sfnt(output) else { return false };
+    let Some(a) = crate::fonts::unpacked(input) else {
+        return false;
+    };
+    let Some(b) = crate::fonts::unpacked(output) else {
+        return false;
+    };
     if a.get(..12) != b.get(..12) {
         return false;
     }
@@ -984,7 +980,7 @@ b"
             },
         )
         .unwrap();
-        let decoded = sfnt(&encoded).unwrap();
+        let decoded = crate::fonts::unpacked(&encoded).unwrap();
         assert!(font(source, &encoded));
         assert!(font(&decoded, &encoded));
         let mut changed = decoded.to_vec();
