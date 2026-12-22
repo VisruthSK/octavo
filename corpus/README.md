@@ -18,7 +18,7 @@ Every document belongs to a tier. `subset` is a small sample that covers every c
 | Tier | Hand-written | Quarto | Runs |
 |---|---|---|---|
 | `subset` | 59 | 12 | On every pull request |
-| `full` | 259 | 453 | On every push to main, split across 10 shards per engine in CI; a release tag requires that run to have passed |
+| `full` | 259 | 453 | On pushes to main, one run at a time with only the newest push waiting, split across 10 shards per engine in CI; a release tag requires that run to have passed on its commit |
 
 `subset` is chosen for difficulty first and diversity second. `hardest.json` pins the documents that must always be in the subset tier because they exposed bugs, including the hand-written seed fixtures that assert the corpus's earliest known failures. A test fails if a pinned id is missing from `selection.json` or is not in the subset tier.
 
@@ -34,6 +34,8 @@ node corpus/upstream.mjs --select
 The first command checks the pinned list, hardness ordering, quotas, determinism and the cost cap without touching the network. The second rebuilds `selection.json` with the new tiers; it needs Quarto and the pinned release in `sources.json`, so it is run by a maintainer when the corpus or the weights change.
 
 The `engines` job repeats the browser comparison in Chromium, Firefox and WebKit over the whole tier, split across the same shards as the other jobs, with `OCTAVO_BROWSER` set to the engine. Every engine runs the same scenarios and the same checks, and failures are prefixed with the engine name.
+
+On a pull request the subset runs on 2 shards per engine. One job renders the originals, and every other job uses that copy, which is cached until the pinned documents or `upstream.mjs` change. Browser captures of the subset's originals come from main as long as the verifier is the same. Browser verdicts from the last full run on main are reused when a document's original, output and verifier are all unchanged, so only changed outputs are compared again. The verifier's own tests run on a pull request only when the verifier, the corpus or the workflow changed, and always on main. The `Corpus` check passes only if every one of these jobs passed.
 
 ## Size baseline
 
@@ -97,7 +99,7 @@ node verify/sites.mjs            # every site
 node verify/sites.mjs blog book  # some of them
 ```
 
-It renders each site, optimizes it with and without `--lossy-images`, compares every page, and types the listed searches into both copies. A search must return the same results and the same pixels, which covers text that a page shows only through `search.json`. CI runs it in Chromium, Firefox and WebKit.
+It renders each site, optimizes it with and without `--lossy-images`, compares every page, and types the listed searches into both copies. A search must return the same results and the same pixels, which covers text that a page shows only through `search.json`. CI runs it in Chromium, Firefox and WebKit. Pull requests use the scenarios of `--level exact` (desktop, mobile and JavaScript off), and main uses all of them.
 
 ## Quarto's test documents
 
