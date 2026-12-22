@@ -96,6 +96,13 @@ export function candidates(directory) {
     .sort((a, b) => a.rank.localeCompare(b.rank));
 }
 
+const fetched = new Map();
+
+export const fetchSource = (source) => {
+  if (!fetched.has(source.name)) fetched.set(source.name, download(source).then((archive) => extract(source, archive)));
+  return fetched.get(source.name);
+};
+
 export const featureOf = (path) => {
   const [top, next] = path.split("/");
   return top === "smoke-all" ? `${top}/${next}` : top;
@@ -201,7 +208,7 @@ export async function chooseUpstream({ jobs = 4 } = {}) {
   let candidatesSeen = 0;
   const skipped = new Map();
   for (const source of sources) {
-    const directory = extract(source, await download(source));
+    const directory = await fetchSource(source);
     const eligible = candidates(directory);
     const pooled = [];
     await pool(eligible, jobs, async ({ file, path, format }) => {
@@ -250,7 +257,7 @@ export async function renderSelected({ jobs = 4, tier = "full", shard, engine = 
   for (const source of sources) {
     const mine = entries.filter((entry) => entry.source.name === source.name);
     if (mine.length === 0) continue;
-    const directory = extract(source, await download(source));
+    const directory = await fetchSource(source);
     await pool(mine, jobs, async (entry) => {
       const outcome = await renderDocument({ id: entry.id, file: join(directory, entry.source.path) });
       if (!outcome.text) {
@@ -270,7 +277,7 @@ export async function renderSelected({ jobs = 4, tier = "full", shard, engine = 
 
 export async function renderLinked(entry) {
   const source = readJson(sourcesPath).find((candidate) => candidate.name === entry.source.name);
-  const root = extract(source, await download(source));
+  const root = await fetchSource(source);
   const file = join(root, entry.source.path);
   const home = dirname(file);
   const stem = basename(file, ".qmd");

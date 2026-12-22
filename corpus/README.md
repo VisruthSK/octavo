@@ -35,6 +35,17 @@ The first command checks the pinned list, hardness ordering, quotas, determinism
 
 The `engines` job repeats the browser comparison in Chromium, Firefox and WebKit over the whole tier, split across the same shards as the other jobs, with `OCTAVO_BROWSER` set to the engine. Every engine runs the same scenarios and the same checks, and failures are prefixed with the engine name.
 
+## Sites
+
+`sites.json` lists the Quarto websites and books that site mode (`octavo <directory>`) is tested on. `basic` is a fixture in this repository. The others are Quarto's own projects, downloaded at a pinned commit and checksum: examples, its development blog, and test projects from the Quarto CLI. Pages with R or Python output come from sites that commit their `_freeze` results, so no R, Python or Julia is needed to render them.
+
+```sh
+node verify/sites.mjs            # every site
+node verify/sites.mjs blog book  # some of them
+```
+
+It renders each site, optimizes it with and without `--lossy-images`, compares every page, and types the listed searches into both copies. A search must return the same results and the same pixels, which covers text that a page shows only through `search.json`. CI runs it in Chromium, Firefox and WebKit.
+
 ## Hand-written fixtures
 
 ```

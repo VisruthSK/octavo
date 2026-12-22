@@ -1,13 +1,9 @@
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
+import { PNG } from "pngjs";
+import { differences } from "./compare.mjs";
 import { launch } from "./engines/index.mjs";
-
-const [original, optimized] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
-if (!original || !optimized) {
-  console.error("usage: node verify/search.mjs <original-directory> <optimized-directory>");
-  process.exit(2);
-}
 
 const types = {
   ".html": "text/html",
@@ -40,49 +36,46 @@ function serve(directory) {
   return new Promise((done) => server.listen(0, "127.0.0.1", () => done({ server, port: server.address().port })));
 }
 
-async function run(browser, port, queries) {
-  const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
-  const page = await context.newPage();
-  const problems = [];
-  page.on("pageerror", (error) => problems.push(`error: ${error.message}`));
-  page.on("console", (message) => message.type() === "error" && problems.push(`console: ${message.text()}`));
-  page.on("response", (response) => response.status() >= 400 && problems.push(`${response.status()} ${response.url()}`));
-  await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: "networkidle" });
-  const results = {};
-  for (const query of queries) {
-    await page.locator("#quarto-search button, #quarto-search .aa-DetachedSearchButton").first().click().catch(() => {});
-    const field = page.locator(".aa-Input").first();
-    await field.fill("");
-    await field.fill(query);
-    await page.waitForTimeout(700);
-    results[query] = await page.locator(".aa-Item").evaluateAll((items) => items.map((item) => item.textContent.replace(/\s+/g, " ").trim()));
-    await page.keyboard.press("Escape");
+const RESULTS = ".aa-Item, .quarto-search-no-results:not(.no-query)";
+
+async function search(browser, port, { page: path, query }) {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: "reduce" });
+  try {
+    const page = await context.newPage();
+    const problems = [];
+    page.on("pageerror", (error) => problems.push(`error: ${error.message}`));
+    page.on("console", (message) => message.type() === "error" && problems.push(`console: ${message.text()}`));
+    page.on("response", (response) => response.status() >= 400 && problems.push(`${response.status()} ${new URL(response.url()).pathname}`));
+    await page.goto(`http://127.0.0.1:${port}/${path}`, { waitUntil: "load" });
+    await page.locator("#quarto-search .aa-DetachedSearchButton, #quarto-search .aa-Input").first().click();
+    await page.locator(".aa-Input").first().fill(query);
+    await page.locator(RESULTS).first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const results = await page.locator(".aa-Item").evaluateAll((items) => items.map((item) => item.textContent.replace(/\s+/g, " ").trim()));
+    return { results, problems, screenshot: PNG.sync.read(await page.screenshot({ animations: "disabled" })) };
+  } finally {
+    await context.close();
   }
-  await context.close();
-  return { results, problems };
 }
 
-const queries = ["quarto", "page", "about", "website", "listing", "zzzzqx"];
-const browser = await launch();
-const [a, b] = await Promise.all([serve(original), serve(optimized)]);
-const before = await run(browser, a.port, queries);
-const after = await run(browser, b.port, queries);
-let failed = 0;
-for (const query of queries) {
-  const same = JSON.stringify(before.results[query]) === JSON.stringify(after.results[query]);
-  if (!same) failed += 1;
-  console.log(`${query.padEnd(10)} ${before.results[query].length} results before, ${after.results[query].length} after  ${same ? "same" : "DIFFERENT"}`);
+export async function compareSearch(original, optimized, queries) {
+  const browser = await launch();
+  const servers = await Promise.all([serve(original), serve(optimized)]);
+  try {
+    const problems = [];
+    for (const wanted of queries) {
+      const [before, after] = await Promise.all(servers.map(({ port }) => search(browser, port, wanted)));
+      const report = (problem) => problems.push(`search for ${wanted.query} on ${wanted.page}: ${problem}`);
+      if (Boolean(before.results.length) !== wanted.found) report(`the original found ${before.results.length} results`);
+      if (JSON.stringify(before.results) !== JSON.stringify(after.results)) report(`results ${JSON.stringify(before.results)} vs ${JSON.stringify(after.results)}`);
+      const { count, where } = differences(before.screenshot, after.screenshot);
+      if (count) report(`${count} pixels differ${where}`);
+      for (const problem of after.problems.filter((found) => !before.problems.includes(found))) report(problem);
+    }
+    console.log(`${queries.length} searches compared`);
+    return problems;
+  } finally {
+    for (const { server } of servers) server.close();
+    await browser.close();
+  }
 }
-const searched = queries.some((query) => before.results[query].length > 0);
-if (!searched) {
-  console.log("the original produced no search results; the test did not exercise search");
-  failed += 1;
-}
-const fresh = after.problems.filter((problem) => !before.problems.includes(problem));
-for (const problem of fresh) console.log("new problem:", problem);
-failed += fresh.length;
-a.server.close();
-b.server.close();
-await browser.close();
-console.log(failed === 0 ? "search matches" : `${failed} differences`);
-process.exit(failed === 0 ? 0 : 1);
