@@ -766,7 +766,16 @@ fn width_rule(
             _ => {}
         }
     }
-    let mut context = Vec::new();
+    let mut context: Vec<String> = selector
+        .iter_raw_match_order()
+        .filter_map(|component| match component {
+            Component::AttributeInNoNamespaceExists { local_name, .. }
+            | Component::AttributeInNoNamespace { local_name, .. } => {
+                Some(local_name.as_ref().to_string())
+            }
+            _ => None,
+        })
+        .collect();
     let mut context_tags = Vec::new();
     for component in selector
         .iter_raw_match_order()
