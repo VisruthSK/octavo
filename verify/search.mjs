@@ -36,9 +36,10 @@ function serve(directory) {
   return new Promise((done) => server.listen(0, "127.0.0.1", () => done({ server, port: server.address().port })));
 }
 
-const RESULTS = ".aa-Item, .quarto-search-no-results:not(.no-query)";
+const FOUND = ".aa-Item";
+const NOTHING_FOUND = ".quarto-search-no-results:not(.no-query)";
 
-async function search(browser, port, { page: path, query }) {
+async function search(browser, port, { page: path, query, found }) {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: "reduce" });
   try {
     const page = await context.newPage();
@@ -49,9 +50,9 @@ async function search(browser, port, { page: path, query }) {
     await page.goto(`http://127.0.0.1:${port}/${path}`, { waitUntil: "load" });
     await page.locator("#quarto-search .aa-DetachedSearchButton, #quarto-search .aa-Input").first().click();
     await page.locator(".aa-Input").first().fill(query);
-    await page.locator(RESULTS).first().waitFor();
+    await page.locator(found ? FOUND : NOTHING_FOUND).first().waitFor();
     await page.evaluate(() => document.fonts.ready);
-    const results = await page.locator(".aa-Item").evaluateAll((items) => items.map((item) => item.textContent.replace(/\s+/g, " ").trim()));
+    const results = await page.locator(FOUND).evaluateAll((items) => items.map((item) => item.textContent.replace(/\s+/g, " ").trim()));
     return { results, problems, screenshot: PNG.sync.read(await page.screenshot({ animations: "disabled" })) };
   } finally {
     await context.close();

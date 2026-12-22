@@ -862,7 +862,7 @@ fn rendered_width(img: &ImgFact, rules: &[WidthRule]) -> Option<u32> {
     let mut min: Option<u32> = None;
     let mut max: Option<u32> = None;
     for rule in rules.iter().filter(|rule| matches_img(rule, img)) {
-        for declared in [rule.width, rule.min_width, rule.max_width] {
+        for declared in [rule.width, rule.min_width] {
             if declared == Some(css::CssWidth::Unknown) {
                 return None;
             }
