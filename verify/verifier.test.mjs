@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scenariosFor } from "./capture.mjs";
-import { closeBrowser, verify, verifyLevels, withTimeout } from "./verify.mjs";
+import { closeBrowser, verify, verifyLevels, withTimeout, selfDifference } from "./verify.mjs";
 import { checksOf, engine, engineNames, launch } from "./engines/index.mjs";
 import { focus } from "./engines/pointer.mjs";
 import { sharded } from "./shard.mjs";
@@ -175,6 +175,12 @@ sharded("a script moved from the head into the body is not a difference", async 
   const original = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>t</title><style>${base}</style>${script}</head><body><h1>Title</h1></body></html>`;
   const moved = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>t</title><style>${base}</style></head><body><h1>Title</h1>${script}</body></html>`;
   assert.deepEqual(await scenariosFailing(original, moved), []);
+});
+
+sharded("a page that changes on every load differs from itself and a stable page does not", async () => {
+  const unstable = page(base, "<h1></h1><script>document.querySelector('h1').textContent = performance.timeOrigin + crypto.randomUUID()</script>");
+  assert.equal(await selfDifference(write("self-stable", page(base))), null);
+  assert.ok(await selfDifference(write("self-unstable", unstable)));
 });
 
 sharded("differences the caller dismisses are not captured again", async () => {
