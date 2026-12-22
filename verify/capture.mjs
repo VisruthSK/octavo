@@ -223,6 +223,9 @@ function observe({ lossy, probe, motion, linked, prints = [], placeholderStyle =
     img.removeAttribute(attribute);
     img.setAttribute(`pixels-${attribute}`, prints[at] ?? "skipped");
   }
+  if (lossy) {
+    for (const img of clone.querySelectorAll("img[src]:not([src*=':'])")) img.setAttribute("src", img.getAttribute("src").replace(/\.(png|jpe?g|webp|avif)(\?v=[0-9a-f]+)?$/i, ""));
+  }
   const roots = [document.documentElement, document.body].filter(Boolean);
   const elements = [
     ...roots,
@@ -637,6 +640,7 @@ async function digestOf(page, linked = false) {
       node.removeAttribute("data-src");
       if (linked) node.removeAttribute("srcset");
     }
+    for (const img of clone.querySelectorAll("img[src]:not([src*=':'])")) img.setAttribute("src", img.getAttribute("src").replace(/\.(png|jpe?g|webp|avif)(\?v=[0-9a-f]+)?$/i, ""));
     const html = `${clone.outerHTML}|${scrollX},${scrollY}|${innerWidth}x${innerHeight}`;
     return html;
   }, linked);

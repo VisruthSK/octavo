@@ -49,6 +49,7 @@ async function search(browser, port, { page: path, query, found }) {
     page.on("response", (response) => response.status() >= 400 && problems.push(`${response.status()} ${new URL(response.url()).pathname}`));
     await page.goto(`http://127.0.0.1:${port}/${path}`, { waitUntil: "load" });
     await page.locator("#quarto-search .aa-DetachedSearchButton, #quarto-search .aa-Input").first().click();
+    await page.mouse.move(1199, 799);
     await page.locator(".aa-Input").first().fill(query);
     await page.locator(found ? FOUND : NOTHING_FOUND).first().waitFor();
     await page.evaluate(() => document.fonts.ready);
