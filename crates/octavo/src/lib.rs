@@ -40,7 +40,7 @@ mod words;
 
 pub use check::Url;
 pub use embed::{Embedded, Loaded, Resources, embed_resources};
-pub use site::{SiteChange, SiteError, SiteKind, SiteReport, optimize_directory};
+pub use site::{SiteChange, SiteError, SiteKind, SiteReport, audit_directory, optimize_directory};
 
 use doc::{Doc, Edit, Edits};
 use std::{fmt, num::NonZeroU32, ops::Range, str::FromStr};
