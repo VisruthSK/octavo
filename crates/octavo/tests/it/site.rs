@@ -550,7 +550,7 @@ fn a_width_rule_for_a_context_the_page_lacks_does_not_apply_to_its_images() {
     let site = Scratch::new();
     site.write(
         "style.css",
-        ".listing td img { width: 100%; }\n.note::after { content: \"\"; width: 1em; }\n",
+        ".listing td img { width: 100%; }\n.note::after { content: \"\"; width: 1em; }\n[data-wide=true] { width: auto; }\n",
     );
     site.write("figure.png", noisy_png());
     site.write("other.png", noisy_png());
