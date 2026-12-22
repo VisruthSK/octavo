@@ -120,6 +120,7 @@ export function trackTimers() {
         handler(...inner);
       },
       wait,
+      ...args,
     );
     if (wait >= from && wait <= to && state.pending.size < max) state.pending.set(id, Date.now() + wait);
     return id;

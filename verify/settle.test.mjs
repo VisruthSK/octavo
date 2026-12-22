@@ -291,3 +291,16 @@ test("a Reveal deck hides its cursor at the hover step and never before it", asy
     await browser.close();
   }
 });
+
+test("a timer receives the arguments the page passes to it", async () => {
+  const file = join(directory, "timer-arguments.html");
+  writeFileSync(file, '<!DOCTYPE html><html><head><title>t</title></head><body><p></p><script>setTimeout((left, right) => { document.querySelector("p").textContent = `${left} ${right}`; }, 100, "first", "second")</script></body></html>');
+  const browser = await launch();
+  try {
+    const { states, errors } = await capture(browser, file, scenariosFor("serve").find(({ name }) => name === "tablet"), false);
+    assert.deepEqual(errors, []);
+    assert.match(states[0].dom, /first second/);
+  } finally {
+    await browser.close();
+  }
+});
