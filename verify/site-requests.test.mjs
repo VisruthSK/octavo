@@ -20,8 +20,8 @@ const siteOf = (body, files = {}) => {
   return root;
 };
 
-const compare = async (original, optimized) => {
-  const report = await verify(join(original, "index.html"), join(optimized, "index.html"), { roots: { original, optimized }, only: ["desktop-light"] });
+const compare = async (original, optimized, lossy = false) => {
+  const report = await verify(join(original, "index.html"), join(optimized, "index.html"), { roots: { original, optimized }, lossy, only: ["desktop-light"] });
   return report.flatMap(({ issues }) => issues);
 };
 
@@ -36,4 +36,12 @@ sharded("a local file that the optimized site lacks is reported", async () => {
   const broken = siteOf(`<script>${code}</script><script src="shared/a.js"></script>`);
   const issues = await compare(inline, broken);
   assert.ok(issues.some((issue) => issue.includes("http://localhost/shared/a.js")), JSON.stringify(issues));
+});
+
+sharded("an image re-encoded under another extension matches only when lossy images are expected", async () => {
+  const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  const original = siteOf('<img src="a.png" width="8" height="8">', { "a.png": pixel });
+  const renamed = siteOf('<img src="a.webp?v=0a1b2c3d" width="8" height="8">', { "a.webp": pixel });
+  assert.deepEqual(await compare(original, renamed, true), []);
+  assert.notDeepEqual(await compare(original, renamed), []);
 });
