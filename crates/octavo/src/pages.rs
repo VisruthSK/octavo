@@ -127,7 +127,7 @@ fn stage(page: Page, site: &Site) -> Staged {
         site.words,
         false,
         site.licenses,
-        site.options.cache_directory.as_deref(),
+        site.options.cache.as_deref(),
         tuning,
     );
     let images = images::stage(

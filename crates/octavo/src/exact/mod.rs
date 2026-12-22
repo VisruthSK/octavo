@@ -380,7 +380,7 @@ fn consider(
     warnings: &mut Vec<Warning>,
 ) {
     let tuning = options.tuning;
-    let cache = options.cache_directory.as_deref();
+    let cache = options.cache.as_deref();
     let value = &doc.src()[span.clone()];
     if context.image
         && value
@@ -906,7 +906,7 @@ pub(crate) fn script_file(code: &str, options: &Options) -> Option<String> {
 }
 
 pub(crate) fn font_file(bytes: &[u8], options: &Options) -> Option<Vec<u8>> {
-    fonts::exact_transcode(bytes, options.tuning, options.cache_directory.as_deref())
+    fonts::exact_transcode(bytes, options.tuning, options.cache.as_deref())
         .filter(|woff2| oracle::font(bytes, woff2))
 }
 
