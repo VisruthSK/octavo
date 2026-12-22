@@ -191,6 +191,7 @@ const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const sourcesPath = join(import.meta.dirname, "sources.json");
 const pinnedPath = join(import.meta.dirname, "hardest.json");
 export const selectionPath = join(import.meta.dirname, "selection.json");
+export const excludedPath = join(import.meta.dirname, "excluded.json");
 export const manifestPath = join(import.meta.dirname, "manifest.json");
 
 export function selectedCount(tier = "subset") {
@@ -199,14 +200,14 @@ export function selectedCount(tier = "subset") {
   return manifest.length + upstream.length;
 }
 
-export async function chooseUpstream({ jobs = 4 } = {}) {
+export async function chooseUpstream({ jobs = 4, selfDifference } = {}) {
   const sources = readJson(sourcesPath);
   const pinned = readJson(pinnedPath);
   const version = spawnSync(quarto, ["--version"], { encoding: "utf8" }).stdout.trim();
   mkdirSync(rendered, { recursive: true });
   const selected = [];
   let candidatesSeen = 0;
-  const skipped = new Map();
+  const excluded = [];
   for (const source of sources) {
     const directory = await fetchSource(source);
     const eligible = candidates(directory);
@@ -215,7 +216,12 @@ export async function chooseUpstream({ jobs = 4 } = {}) {
       const id = `${source.name}-${slug(path.replace(/\.qmd$/, ""))}`;
       const outcome = await renderDocument({ id, file });
       if (!outcome.text) {
-        skipped.set(outcome.reason, (skipped.get(outcome.reason) ?? 0) + 1);
+        excluded.push({ id, path, reason: outcome.reason });
+        return;
+      }
+      const difference = await selfDifference(renderedPath(id));
+      if (difference) {
+        excluded.push({ id, path, reason: "differs from itself between two loads", detail: difference.slice(0, 200) });
         return;
       }
       pooled.push({
@@ -235,7 +241,9 @@ export async function chooseUpstream({ jobs = 4 } = {}) {
   }
   selected.sort((a, b) => a.id.localeCompare(b.id));
   writeFileSync(selectionPath, `${JSON.stringify(selected, null, 2)}\n`);
-  return { candidates: candidatesSeen, selected, skipped };
+  excluded.sort((a, b) => a.id.localeCompare(b.id));
+  writeFileSync(excludedPath, `${JSON.stringify(excluded, null, 2)}\n`);
+  return { candidates: candidatesSeen, selected, excluded };
 }
 
 export const inShard = (entry, shard, allEntries = [], costs = readCosts(), engine = shard?.engine ?? process.env.OCTAVO_BROWSER ?? "chromium") => {
@@ -308,8 +316,10 @@ if (process.argv[1]?.endsWith("upstream.mjs")) {
   };
   const jobs = Number(flag("jobs") ?? Math.max(1, Math.floor(cpus().length / 4)));
   if (process.argv.includes("--select")) {
-    const { candidates: seen, selected, skipped } = await chooseUpstream({ jobs });
-    const dropped = [...skipped].map(([reason, count]) => `${count} ${reason}`).join(", ");
+    const { closeBrowser, selfDifference } = await import("../verify/verify.mjs");
+    const { candidates: seen, selected, excluded } = await chooseUpstream({ jobs, selfDifference });
+    await closeBrowser();
+    const dropped = [...Map.groupBy(excluded, ({ reason }) => reason)].map(([reason, entries]) => `${entries.length} ${reason}`).join(", ");
     console.log(`${seen} candidates${dropped ? `, dropped ${dropped}` : ""}`);
     const byFormat = Map.groupBy(selected, (entry) => entry.format);
     console.log(

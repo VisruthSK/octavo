@@ -31,7 +31,7 @@ node --test corpus/select.test.mjs
 node corpus/upstream.mjs --select
 ```
 
-The first command checks the pinned list, hardness ordering, quotas, determinism and the cost cap without touching the network. The second rebuilds `selection.json` with the new tiers; it needs Quarto and the pinned release in `sources.json`, so it is run by a maintainer when the corpus or the weights change.
+The first command checks the pinned list, hardness ordering, quotas, determinism and the cost cap without touching the network. The second rebuilds `selection.json` with the new tiers, and lists every document it dropped in `excluded.json` with the reason: it failed to render, it is not self-contained, it needs the network, or it differs from itself between two loads in two separate tries; it needs Quarto and the pinned release in `sources.json`, so it is run by a maintainer when the corpus or the weights change.
 
 The `engines` job repeats the browser comparison in Chromium, Firefox and WebKit over the whole tier, split across the same shards as the other jobs, with `OCTAVO_BROWSER` set to the engine. Every engine runs the same scenarios and the same checks, and failures are prefixed with the engine name.
 
