@@ -91,7 +91,7 @@ fn identical_resources_share_one_blob() {
     assert!(
         out.applied
             .iter()
-            .any(|a| a.transform == Transform::Packed && a.target == "1 resources")
+            .any(|a| a.transform == Transform::Packed && *a.target == *"1 resources")
     );
 }
 

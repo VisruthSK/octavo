@@ -166,7 +166,7 @@ pub(crate) fn stage(
                 } else {
                     Transform::NormalizedDataUrl
                 },
-                target: tag.label().to_string(),
+                target: tag.label().into(),
             }
         })
         .filter(Edit::shrinks)
@@ -201,11 +201,12 @@ fn recompress(decoded: &Decoded, tuning: Tuning, webp: Option<&MemoryBudget>) ->
     if decoded.image.mime != Mime::ImagePng {
         return None;
     }
-    let png = recompress_png(&decoded.image.bytes, decoded.pixels, tuning);
+    let (png, converted) = rayon::join(
+        || recompress_png(&decoded.image.bytes, decoded.pixels, tuning),
+        || webp.and_then(|budget| lossless_webp(decoded, budget)),
+    );
     let kept = png.as_ref().map_or(decoded.image.bytes.len(), Vec::len);
-    let converted = webp
-        .and_then(|budget| lossless_webp(decoded, budget))
-        .filter(|bytes| bytes.len() < kept);
+    let converted = converted.filter(|bytes| bytes.len() < kept);
     match converted {
         Some(bytes) => Some(data::encode_base64(Mime::ImageWebp, &bytes)),
         None => png.map(|bytes| data::encode_base64(Mime::ImagePng, &bytes)),
@@ -364,43 +365,51 @@ pub(crate) fn exact_candidates(
         return Vec::new();
     };
     let pixels = u64::from(width) * u64::from(height);
-    let mut candidates = Vec::new();
-    if pixels <= MAX_LOSSLESS_PIXELS && crate::exact::oracle::png_recompress_eligible(bytes) {
-        let options = PngOptions {
-            strip: StripChunks::None,
-            interlace: None,
-            optimize_alpha: false,
-            bit_depth_reduction: false,
-            color_type_reduction: false,
-            palette_reduction: false,
-            grayscale_reduction: false,
-            ..PngOptions::from_preset(
-                tuning
-                    .png_preset
-                    .map_or(preset_for(pixels), |preset| preset.min(6)),
-            )
-        };
-        if let Ok(png) = oxipng::optimize_from_memory(bytes, &options)
-            && png.len() < bytes.len()
-        {
-            candidates.push((Mime::ImagePng, png));
-        }
+    let (png, webp) = rayon::join(
+        || exact_png(bytes, pixels, tuning),
+        || webp.and_then(|budget| exact_webp(bytes, pixels, budget)),
+    );
+    png.map(|png| (Mime::ImagePng, png))
+        .into_iter()
+        .chain(webp.map(|webp| (Mime::ImageWebp, webp)))
+        .collect()
+}
+
+fn exact_png(bytes: &[u8], pixels: u64, tuning: Tuning) -> Option<Vec<u8>> {
+    if pixels > MAX_LOSSLESS_PIXELS || !crate::exact::oracle::png_recompress_eligible(bytes) {
+        return None;
     }
-    if let Some(budget) = webp.filter(|_| crate::exact::oracle::webp_eligible(bytes)) {
-        let decoded = Decoded {
-            image: data::DataUri {
-                mime: Mime::ImagePng,
-                bytes: bytes.to_vec(),
-            },
-            pixels,
-        };
-        if let Some(webp) = lossless_webp(&decoded, budget)
-            && webp.len() < bytes.len()
-        {
-            candidates.push((Mime::ImageWebp, webp));
-        }
+    let options = PngOptions {
+        strip: StripChunks::None,
+        interlace: None,
+        optimize_alpha: false,
+        bit_depth_reduction: false,
+        color_type_reduction: false,
+        palette_reduction: false,
+        grayscale_reduction: false,
+        ..PngOptions::from_preset(
+            tuning
+                .png_preset
+                .map_or(preset_for(pixels), |preset| preset.min(6)),
+        )
+    };
+    oxipng::optimize_from_memory(bytes, &options)
+        .ok()
+        .filter(|png| png.len() < bytes.len())
+}
+
+fn exact_webp(bytes: &[u8], pixels: u64, budget: &MemoryBudget) -> Option<Vec<u8>> {
+    if !crate::exact::oracle::webp_eligible(bytes) {
+        return None;
     }
-    candidates
+    let decoded = Decoded {
+        image: data::DataUri {
+            mime: Mime::ImagePng,
+            bytes: bytes.to_vec(),
+        },
+        pixels,
+    };
+    lossless_webp(&decoded, budget).filter(|webp| webp.len() < bytes.len())
 }
 
 fn encode(decoded: &Decoded, lossy: ImageEncoding) -> Option<String> {

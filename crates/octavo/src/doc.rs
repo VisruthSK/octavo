@@ -4,13 +4,13 @@ use crate::{
     words::Words,
 };
 use rayon::prelude::*;
-use std::{borrow::Cow, ops::Range};
+use std::{borrow::Cow, ops::Range, sync::Arc};
 
 pub(crate) struct Edit {
     pub(crate) span: Range<usize>,
     pub(crate) text: String,
     pub(crate) transform: Transform,
-    pub(crate) target: String,
+    pub(crate) target: Arc<str>,
 }
 
 impl Edit {
@@ -171,7 +171,7 @@ mod tests {
             span,
             text: text.to_string(),
             transform,
-            target: "x".to_string(),
+            target: "x".into(),
         }
     }
 
