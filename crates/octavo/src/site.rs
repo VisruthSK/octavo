@@ -263,20 +263,19 @@ pub fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteE
         .par_iter()
         .map(|(key, text)| page_facts(key, text, &keys))
         .collect();
-    let page_images: Vec<PageImages> = facts
-        .iter()
-        .map(|page| PageImages {
-            stylesheets: page.stylesheets.clone(),
-            styles: page.styles.clone(),
-            images: page.images.clone(),
-        })
-        .collect();
+    let mut page_images: Vec<PageImages> = Vec::new();
     let mut words = Words::default();
     let mut stylesheets: BTreeSet<String> = BTreeSet::new();
     let mut scripts: BTreeMap<String, (bool, bool)> = BTreeMap::new();
     for page in facts {
-        words.absorb(page.words);
-        stylesheets.extend(page.stylesheets);
+        words.absorb(page.words.clone());
+        stylesheets.extend(page.stylesheets.iter().cloned());
+        page_images.push(PageImages {
+            words: page.words,
+            stylesheets: page.stylesheets,
+            styles: page.styles,
+            images: page.images,
+        });
         for (key, module) in page.scripts {
             let entry = scripts.entry(key).or_default();
             if module {
@@ -644,6 +643,7 @@ struct ImageUse {
 }
 
 struct PageImages {
+    words: Words,
     stylesheets: Vec<String>,
     styles: Vec<String>,
     images: Vec<ImgFact>,
@@ -845,6 +845,7 @@ fn page_image_uses(
     for text in &page.styles {
         rules.extend(css::width_hints(text));
     }
+    rules.retain(|rule| rule.can_apply_among(&page.words));
     page.images
         .iter()
         .filter_map(|img| {
