@@ -250,9 +250,17 @@ const unionOf = (plans) => {
 
 const orderOf = (plans) => unionOf(plans).map((scenario) => scenario.name);
 
+const SELF_COMPARISONS = 5;
+
 export async function selfDifference(file) {
-  const report = await verify(file, file, { only: ["desktop-light"] });
-  return report.flatMap(({ issues }) => issues)[0] ?? null;
+  const [scenario] = scenariosFor("serve").filter(({ name }) => name === "desktop-light");
+  let difference = null;
+  for (let round = 0; round < SELF_COMPARISONS; round++) {
+    const loads = await Promise.all([0, 1].map(() => slots.using(() => take(file, scenario, false, {}))));
+    [difference = null] = compare(...loads, false);
+    if (!difference) return null;
+  }
+  return difference;
 }
 
 export async function verifyLevels(original, entries, { lossy = false, deadlineReached = () => false, roots, linked = false, captureCache = false, dismissed = () => false } = {}) {

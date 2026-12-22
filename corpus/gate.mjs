@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { connect } from "node:net";
 
-const LIBRARY_HOSTS = new Set(["cdn.jsdelivr.net", "cdnjs.cloudflare.com"]);
+const LIBRARY_HOSTS = new Set(["cdn.jsdelivr.net", "cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com"]);
 
 const open = () =>
   new Promise((done) => {

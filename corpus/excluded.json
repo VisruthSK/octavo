@@ -1,0 +1,383 @@
+[
+  {
+    "id": "quarto-cli-crossrefs-editor-support-all",
+    "path": "crossrefs/editor-support/all.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-crossrefs-v1-4-custom-categories-diagrams",
+    "path": "crossrefs/v1.4/custom-categories/diagrams.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-pandoc-pandoc",
+    "path": "pandoc/pandoc.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-playwright-revealjs-axe-accessibility",
+    "path": "playwright/revealjs/axe-accessibility.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-playwright-revealjs-axe-accessibility-dark",
+    "path": "playwright/revealjs/axe-accessibility-dark.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-playwright-revealjs-axe-accessibility-vertical",
+    "path": "playwright/revealjs/axe-accessibility-vertical.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-playwright-revealjs-axe-console",
+    "path": "playwright/revealjs/axe-console.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-playwright-revealjs-axe-json",
+    "path": "playwright/revealjs/axe-json.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-playwright-revealjs-links-id",
+    "path": "playwright/revealjs/links-id.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-playwright-revealjs-multiplex",
+    "path": "playwright/revealjs/multiplex.qmd",
+    "reason": "differs from itself between two loads",
+    "detail": "requests: http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling&t=QATnKXg,http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling&t=QATnKvd,http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling"
+  },
+  {
+    "id": "quarto-cli-quarto-required",
+    "path": "quarto-required.qmd",
+    "reason": "ERROR: in file /__w/octavo/octavo/corpus/.cache/upstream/quarto-cli/quarto-required.qmd:"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2022-11-14-3310",
+    "path": "smoke-all/2022/11/14/3310.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2023-01-03-issue-3833",
+    "path": "smoke-all/2023/01/03/issue-3833.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2023-03-08-issue-4710",
+    "path": "smoke-all/2023/03/08/issue-4710.qmd",
+    "reason": "ERROR: Error executing 'Rscript': Failed to spawn 'Rscript': entity not found"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2023-03-28-remote-resources",
+    "path": "smoke-all/2023/03/28/remote-resources.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2023-04-18-test-caption",
+    "path": "smoke-all/2023/04/18/test-caption.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2023-04-26-issue-5317",
+    "path": "smoke-all/2023/04/26/issue-5317.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2023-05-24-unshortcode",
+    "path": "smoke-all/2023/05/24/unshortcode.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2023-05-30-shortcode-table-dataqmd",
+    "path": "smoke-all/2023/05/30/shortcode-table-dataqmd.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2023-06-13-5902",
+    "path": "smoke-all/2023/06/13/5902.qmd",
+    "reason": "ERROR: Error executing 'python3': Failed to spawn 'python3': entity not found"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2023-09-14-6833",
+    "path": "smoke-all/2023/09/14/6833.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2023-10-04-5637",
+    "path": "smoke-all/2023/10/04/5637.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2023-11-27-7704",
+    "path": "smoke-all/2023/11/27/7704.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2023-11-27-7727",
+    "path": "smoke-all/2023/11/27/7727.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2023-12-08-7619",
+    "path": "smoke-all/2023/12/08/7619.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2024-01-05-8066",
+    "path": "smoke-all/2024/01/05/8066.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2024-01-05-issue-8000",
+    "path": "smoke-all/2024/01/05/issue-8000.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2024-01-11-8234",
+    "path": "smoke-all/2024/01/11/8234.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2024-02-05-8603",
+    "path": "smoke-all/2024/02/05/8603.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2024-03-25-9190",
+    "path": "smoke-all/2024/03/25/9190.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2024-04-18-9414",
+    "path": "smoke-all/2024/04/18/9414.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2024-05-09-9631",
+    "path": "smoke-all/2024/05/09/9631.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2024-05-14-9665",
+    "path": "smoke-all/2024/05/14/9665.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2024-06-07-9903-4",
+    "path": "smoke-all/2024/06/07/9903-4.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2024-06-10-9927",
+    "path": "smoke-all/2024/06/10/9927.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2024-06-27-10165",
+    "path": "smoke-all/2024/06/27/10165.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2024-09-02-10657",
+    "path": "smoke-all/2024/09/02/10657.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2024-10-29-9803",
+    "path": "smoke-all/2024/10/29/9803.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2025-04-23-issue-12598",
+    "path": "smoke-all/2025/04/23/issue-12598.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2026-02-16-issue-13827",
+    "path": "smoke-all/2026/02/16/issue-13827.qmd",
+    "reason": "ERROR: NotFound: No such file or directory (os error 2): rename '/__w/octavo/octavo/corpus/.cache/upstream/quarto-cli/smoke-all/2026/02/16/issue-13827.html' -> '/__w/octavo/octavo/corpus/.cache/render"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2026-02-16-issue-13827-multiline",
+    "path": "smoke-all/2026/02/16/issue-13827-multiline.qmd",
+    "reason": "ERROR: NotFound: No such file or directory (os error 2): rename '/__w/octavo/octavo/corpus/.cache/upstream/quarto-cli/smoke-all/2026/02/16/issue-13827-multiline.html' -> '/__w/octavo/octavo/corpus/.ca"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2026-06-29-14583",
+    "path": "smoke-all/2026/06/29/14583.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2026-06-29-14583-custom-ext",
+    "path": "smoke-all/2026/06/29/14583-custom-ext.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-2026-06-29-14583-explicit-empty",
+    "path": "smoke-all/2026/06/29/14583-explicit-empty.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-accessibility-code-line-numbers-aria-label",
+    "path": "smoke-all/accessibility/code-line-numbers-aria-label.qmd",
+    "reason": "ERROR: NotFound: No such file or directory (os error 2): rename '/__w/octavo/octavo/corpus/.cache/upstream/quarto-cli/smoke-all/accessibility/code-line-numbers-aria-label.html' -> '/__w/octavo/octavo/"
+  },
+  {
+    "id": "quarto-cli-smoke-all-accessibility-toc-nav-label",
+    "path": "smoke-all/accessibility/toc-nav-label.qmd",
+    "reason": "ERROR: NotFound: No such file or directory (os error 2): rename '/__w/octavo/octavo/corpus/.cache/upstream/quarto-cli/smoke-all/accessibility/toc-nav-label.html' -> '/__w/octavo/octavo/corpus/.cache/r"
+  },
+  {
+    "id": "quarto-cli-smoke-all-brand-logo-no-dark-mode-no-dark-logo",
+    "path": "smoke-all/brand/logo/no-dark-mode-no-dark-logo.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-brand-logo-theme-dark-mode-brand-file-light-doc-dark-logo",
+    "path": "smoke-all/brand/logo/theme-dark-mode-brand-file-light-doc-dark-logo.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-brand-logo-theme-dark-mode-brand-file-light-no-doc-logo-yes-dark-logo",
+    "path": "smoke-all/brand/logo/theme-dark-mode-brand-file-light-no-doc-logo-yes-dark-logo.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-callouts-title-attribute",
+    "path": "smoke-all/callouts/title-attribute.qmd",
+    "reason": "ERROR: NotFound: No such file or directory (os error 2): rename '/__w/octavo/octavo/corpus/.cache/upstream/quarto-cli/smoke-all/callouts/title-attribute.html' -> '/__w/octavo/octavo/corpus/.cache/rend"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-docx-docx-float-5",
+    "path": "smoke-all/crossrefs/float/docx/docx-float-5.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-docx-docx-float-numbering-1",
+    "path": "smoke-all/crossrefs/float/docx/docx-float-numbering-1.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-docx-docx-float-options-1",
+    "path": "smoke-all/crossrefs/float/docx/docx-float-options-1.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-html-html-float-2",
+    "path": "smoke-all/crossrefs/float/html/html-float-2.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-html-html-float-3",
+    "path": "smoke-all/crossrefs/float/html/html-float-3.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-html-html-float-4",
+    "path": "smoke-all/crossrefs/float/html/html-float-4.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-html-html-float-5",
+    "path": "smoke-all/crossrefs/float/html/html-float-5.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-html-html-float-6",
+    "path": "smoke-all/crossrefs/float/html/html-float-6.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-html-html-float-numbering-1",
+    "path": "smoke-all/crossrefs/float/html/html-float-numbering-1.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-html-html-float-options-1",
+    "path": "smoke-all/crossrefs/float/html/html-float-options-1.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-html-html-subfloat-1",
+    "path": "smoke-all/crossrefs/float/html/html-subfloat-1.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-multirow-layout",
+    "path": "smoke-all/crossrefs/float/multirow-layout.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-revealjs-revealjs-float-2",
+    "path": "smoke-all/crossrefs/float/revealjs/revealjs-float-2.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-revealjs-revealjs-float-3",
+    "path": "smoke-all/crossrefs/float/revealjs/revealjs-float-3.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-revealjs-revealjs-float-4",
+    "path": "smoke-all/crossrefs/float/revealjs/revealjs-float-4.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-revealjs-revealjs-float-5",
+    "path": "smoke-all/crossrefs/float/revealjs/revealjs-float-5.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-revealjs-revealjs-float-numbering-1",
+    "path": "smoke-all/crossrefs/float/revealjs/revealjs-float-numbering-1.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-revealjs-revealjs-float-options-1",
+    "path": "smoke-all/crossrefs/float/revealjs/revealjs-float-options-1.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-crossrefs-float-revealjs-revealjs-subfloat-1",
+    "path": "smoke-all/crossrefs/float/revealjs/revealjs-subfloat-1.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-dark-mode-dark-theme",
+    "path": "smoke-all/dark-mode/dark-theme.qmd",
+    "reason": "ERROR: TypeError: Path must be a string, received \"{\"dark\":\"slate\"}\""
+  },
+  {
+    "id": "quarto-cli-smoke-all-shortcodes-brand-logo-fallback",
+    "path": "smoke-all/shortcodes/brand-logo-fallback.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-shortcodes-brand-logo-fallback-light",
+    "path": "smoke-all/shortcodes/brand-logo-fallback-light.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-shortcodes-brand-logo-sizes",
+    "path": "smoke-all/shortcodes/brand-logo-sizes.qmd",
+    "reason": "not self-contained"
+  },
+  {
+    "id": "quarto-cli-smoke-all-video-video-aria-label",
+    "path": "smoke-all/video/video-aria-label.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-smoke-all-video-video-smoke-test",
+    "path": "smoke-all/video/video-smoke-test.qmd",
+    "reason": "needs the network"
+  },
+  {
+    "id": "quarto-cli-yaml-issue-11967",
+    "path": "yaml/issue-11967.qmd",
+    "reason": "ERROR: In file corpus/.cache/upstream/quarto-cli/yaml/issue-11967.qmd"
+  }
+]

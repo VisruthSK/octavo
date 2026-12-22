@@ -331,7 +331,6 @@
   "quarto-cli-playwright-revealjs-menu-button-label": {"exact":1780422,"serve":798464,"portable":683221,"archive":593862},
   "quarto-cli-playwright-revealjs-menu-delay-init": {"exact":1780500,"serve":798538,"portable":683292,"archive":593927},
   "quarto-cli-playwright-revealjs-menu-focus-order": {"exact":1782607,"serve":800649,"portable":685400,"archive":596040},
-  "quarto-cli-playwright-revealjs-multiplex": {"exact":1851433,"serve":868878,"portable":708350,"archive":618731},
   "quarto-cli-playwright-revealjs-offscreen-slides-focus": {"exact":1781564,"serve":799729,"portable":684480,"archive":594962},
   "quarto-cli-playwright-revealjs-scroll-view-activate": {"exact":1780673,"serve":798715,"portable":683423,"archive":594060},
   "quarto-cli-playwright-revealjs-speaker-view-a11y": {"exact":1781205,"serve":798839,"portable":683585,"archive":594230},
