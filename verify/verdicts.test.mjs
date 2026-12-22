@@ -14,7 +14,6 @@ const key = (overrides = {}) =>
     level: "serve",
     verifier: "c".repeat(64),
     browser: "Browser A 140.0.0.1",
-    scenarios: "d".repeat(64),
     version: "octavo 1.2.3",
     ...overrides,
   });
@@ -27,7 +26,6 @@ test("the key depends on the original, the optimized file, the level, the verifi
   assert.notEqual(base, key({ level: "archive" }));
   assert.notEqual(base, key({ verifier: "f".repeat(64) }));
   assert.notEqual(base, key({ browser: "Browser A 141.0.0.1" }));
-  assert.notEqual(base, key({ scenarios: "e".repeat(64) }));
   assert.notEqual(base, key({ version: "octavo 1.2.4" }));
 });
 
@@ -47,14 +45,18 @@ test("the verifier hash covers the verifier sources", () => {
   assert.equal(hash, verifierHash());
 });
 
-test("the verifier hash follows engine sources and ignores tests", () => {
+test("the verifier hash follows what a comparison imports and nothing else", () => {
   const sources = mkdtempSync(join(tmpdir(), "verifier-"));
   mkdirSync(join(sources, "engines"));
   writeFileSync(join(sources, "package-lock.json"), "{}");
-  writeFileSync(join(sources, "capture.mjs"), "one");
+  writeFileSync(join(sources, "corpus.mjs"), 'import { verify } from "./verify.mjs"; import { report } from "./report.mjs";');
+  writeFileSync(join(sources, "report.mjs"), "one");
+  writeFileSync(join(sources, "verify.mjs"), 'import { capture } from "./capture.mjs";');
+  writeFileSync(join(sources, "capture.mjs"), 'const engine = await import("./engines/engine.mjs");');
   writeFileSync(join(sources, "engines", "engine.mjs"), "one");
   const before = verifierHash(sources);
   writeFileSync(join(sources, "capture.test.mjs"), "changed");
+  writeFileSync(join(sources, "report.mjs"), "changed");
   assert.equal(verifierHash(sources), before);
   writeFileSync(join(sources, "engines", "engine.mjs"), "two");
   assert.notEqual(verifierHash(sources), before);
