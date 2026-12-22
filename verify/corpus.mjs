@@ -9,6 +9,7 @@ import { costOf, readCosts } from "../corpus/costs.mjs";
 import { shardSlice, shardSliceAfter } from "../corpus/sharding.mjs";
 import { renderedPath } from "../corpus/upstream.mjs";
 import { rejections } from "../corpus/spec.mjs";
+import { readSizes, sizeChanges, sizeProblem } from "../corpus/sizes.mjs";
 import { scenariosFor } from "./capture.mjs";
 import { engine, engineNotice, checksOf } from "./engines/index.mjs";
 
@@ -130,6 +131,7 @@ export function formatReport(results, options = {}) {
       degraded: [],
     },
     brotliQuality = 11,
+    sizes = {},
   } = options;
 
   const measured = results.filter((entry) => !entry.excluded);
@@ -188,6 +190,11 @@ export function formatReport(results, options = {}) {
     lines.push(
       `| ${name} | ${entries.length} | ${kib(sum(entries, (e) => e.inBytes))} | ${kib(sum(produced, (e) => e.outBytes))} | ${kib(sum(produced, (e) => e.baselines?.brotliOptimized ?? 0))} | ${kib(sum(produced, (e) => e.baselines?.gzipOptimized ?? 0))} | ${median(ratios).toFixed(2)} | ${percentile(times, 0.5).toFixed(0)} | ${percentile(times, 0.95).toFixed(0)} | ${kib(sum(entries, (e) => e.baselines.naive))} | ${kib(sum(entries, (e) => e.baselines.brotliOriginal))} |`,
     );
+  }
+  const changes = sizeChanges(results, sizes);
+  if (changes.length) {
+    lines.push(``, `## Output size against the baseline`, ``, `| Category / level | Docs | Baseline KiB | Output KiB | Change |`, `|---|---|---|---|---|`);
+    for (const { name, documents, baseline, current, change } of changes) lines.push(`| ${name} | ${documents} | ${kib(baseline)} | ${kib(current)} | ${change} |`);
   }
   const slowest = [...results].sort((a, b) => b.ms - a.ms).slice(0, 5);
   lines.push(``, `## Slowest`, ...slowest.map((e) => `- ${e.id} (${e.level}): ${e.ms.toFixed(0)} ms for ${kib(e.inBytes)} KiB`));
@@ -406,6 +413,14 @@ export async function runCorpus() {
     }
   }, deadlineFailure);
 
+  const sizes = self || octavoArgs.length ? {} : readSizes();
+  if (Object.keys(sizes).length) {
+    for (const entry of results) {
+      const problem = sizeProblem(entry, sizes);
+      if (problem) entry.problems.push(problem);
+    }
+  }
+
   const timing = { original: 0, optimized: 0, compare: 0, cached: 0, captureCache: { hits: 0, misses: 0 } };
   const browserCache = { hits: 0, misses: 0 };
   let browserName = "";
@@ -592,6 +607,7 @@ export async function runCorpus() {
     browserName,
     browserChecks,
     brotliQuality,
+    sizes,
   });
 
   writeFileSync(join(outDirectory, "report.md"), report);

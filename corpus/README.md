@@ -37,6 +37,17 @@ The `engines` job repeats the browser comparison in Chromium, Firefox and WebKit
 
 On a pull request the subset runs on 2 shards per engine. Browser verdicts from the last full run on main are reused when a document's original, output and verifier are all unchanged, so only changed outputs are compared again. The verifier's own tests run on a pull request only when the verifier, the corpus or the workflow changed, and always on main. The `Corpus` check passes only if every one of these jobs passed.
 
+## Size baseline
+
+`sizes.json` records the output size of every document at every level. `verify/corpus.mjs` fails when an output is more than 0.5% larger than its baseline, or when a document has none, and its report lists the change per category. The limit is about ten times the variation between two runs, which comes from ids that Quarto generates on each render.
+
+The baseline never moves on its own. When a change in size is intended, download the reports of a full run, record them and commit `sizes.json` by itself:
+
+```sh
+gh run download <run> --pattern "engines-report-chromium-*" --dir out/reports
+node corpus/sizes.mjs out/reports
+```
+
 ## Hand-written fixtures
 
 ```

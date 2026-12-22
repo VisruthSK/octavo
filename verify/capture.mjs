@@ -974,7 +974,7 @@ export async function capture(
     await record("load", { digest: previousDigest });
     setPhase("forcedStates element count");
     const forced = scripted && !scenario.motion
-      ? await engine.forcedStates(page, INTERACTIVE, observe, setPhase)
+      ? await engine.forcedStates(page, INTERACTIVE, observe, setPhase, { passive: scenario.name === "desktop-light" })
       : emptyChecks(0);
     setPhase("accessibility snapshot");
     const accessibility = await settledAccessibilityTree(page);
