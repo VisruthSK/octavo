@@ -111,7 +111,7 @@ export const featureOf = (path) => {
 
 const render = (file, outputDirectory, embed = true) =>
   new Promise((done) => {
-    const child = spawn(quarto, ["render", file, ...(embed ? ["-M", "embed-resources:true"] : []), ...(outputDirectory ? ["--output-dir", outputDirectory] : []),], {
+    const child = spawn(quarto, ["render", file, ...(embed ? ["-M", "embed-resources:true"] : []), ...(outputDirectory ? ["--output-dir", outputDirectory] : [])], {
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stderr = "";
