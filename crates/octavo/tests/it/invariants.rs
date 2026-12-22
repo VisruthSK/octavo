@@ -213,6 +213,53 @@ proptest! {
     }
 }
 
+fn real_font() -> impl Strategy<Value = Vec<u8>> {
+    prop_oneof![
+        damaged(epaint_default_fonts::NOTO_EMOJI_REGULAR),
+        damaged(epaint_default_fonts::EMOJI_ICON),
+        damaged(epaint_default_fonts::HACK_REGULAR),
+    ]
+}
+
+fn real_font_page(font: &[u8]) -> String {
+    font_page("font/ttf", "truetype", font).replace("<p>x</p>", "<p>Text 123 \u{1F600}\u{2764}</p>")
+}
+
+fn fast_options(mode: Mode) -> Options {
+    let mut options = Options::new(mode);
+    options.tuning.woff2_quality = 1;
+    options
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 24, failure_persistence: Some(Box::new(FileFailurePersistence::Off)), ..ProptestConfig::default() })]
+
+    #[test]
+    fn a_damaged_real_font_never_stops_a_page(font in real_font()) {
+        let html = real_font_page(&font);
+        for mode in MODES {
+            if let Ok(out) = optimize(&html, &fast_options(mode)) {
+                prop_assert!(out.html.len() <= html.len(), "{mode}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_intact_real_font_becomes_smaller_at_every_level() {
+    for font in [
+        epaint_default_fonts::NOTO_EMOJI_REGULAR,
+        epaint_default_fonts::EMOJI_ICON,
+        epaint_default_fonts::HACK_REGULAR,
+    ] {
+        let html = real_font_page(font);
+        for mode in MODES {
+            let out = optimize(&html, &fast_options(mode)).unwrap();
+            assert!(out.html.len() < html.len(), "{mode}");
+        }
+    }
+}
+
 #[test]
 fn a_font_that_maps_a_character_to_a_missing_glyph_is_kept_whole() {
     let mut font = include_bytes!("../data/octavo-test.ttf").to_vec();
