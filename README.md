@@ -218,11 +218,13 @@ A page does not need `embed-resources: true`. When it links files, Octavo reads 
 3. In the page's directory and its parent directories, which finds root-relative links such as `/site_libs/bootstrap/bootstrap.min.css`.
 4. For a path that contains `site_libs` or a `<name>_files` directory, in that directory beside the page or beside any parent.
 
+A file is embedded only when it is inside the page's directory, the Quarto project or site the page belongs to, the current directory, a `--resource-path`, or a `site_libs` or `<name>_files` directory beside the page or a parent. Octavo names any other file in a warning and does not read it, so a page cannot pull private files into its output.
+
 Files linked from the web (a Google Fonts stylesheet, a remote image) are downloaded and embedded, up to 64 MiB and 30 seconds each. Scripts from the web stay as links, as in Quarto, because a script such as MathJax loads more code relative to its own address. `--no-fetch` skips the download and leaves those links as written, so the page keeps needing the network.
 
 Embedding follows what Quarto does. A script that runs in place (no `defer`, `async` or `type="module"`) becomes inline text. An `@import` without a media condition is replaced by the stylesheet it names. Relative `import` specifiers inside a module script become data URLs. Everything else becomes a base64 data URL. Stylesheet links, icons, images and the `url()` values inside stylesheets are handled the same way, to a depth of 8.
 
-The library has the same step as `embed_resources`. It takes a `Resources` implementation that finds the files, so the library does no file or network access of its own, and returns the new HTML, a count of embedded files and the references it could not find. `is_self_contained` reports whether a document links local files.
+The library has the same step as `embed_resources`. It takes a `Resources` implementation that finds the files, so the library does no file or network access of its own, and returns the new HTML, a count of embedded files and the references it could not find.
 
 ### What Octavo refuses
 

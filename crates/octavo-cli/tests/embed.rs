@@ -144,6 +144,53 @@ fn resource_path_says_where_to_look() {
 }
 
 #[test]
+fn a_file_outside_the_page_and_its_project_is_not_embedded() {
+    let root = scratch();
+    write(&root, "secret.css", ".secret { color: red; }\n");
+    let absolute = root.join("secret.css").to_string_lossy().replace('\\', "/");
+    for reference in ["../../secret.css", "/secret.css", absolute.as_str()] {
+        write(
+            &root,
+            "project/posts/page.html",
+            &page(&format!(r#"<link rel="stylesheet" href="{reference}">"#)),
+        );
+        let page_path = root.join("project/posts/page.html");
+        let out = root.join("out.html");
+        let refused = octavo(&[page_path.as_os_str(), out.as_os_str()]);
+        assert!(!refused.status.success(), "{reference}: {refused:?}");
+        let stderr = String::from_utf8_lossy(&refused.stderr);
+        assert!(stderr.contains("was not embedded"), "{reference}: {stderr}");
+        assert!(!out.exists());
+        let allowed = octavo(&[
+            page_path.as_os_str(),
+            out.as_os_str(),
+            "--resource-path".as_ref(),
+            root.as_os_str(),
+        ]);
+        assert!(allowed.status.success(), "{reference}: {allowed:?}");
+        fs::remove_file(&out).unwrap();
+    }
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_page_uses_the_files_of_its_quarto_project() {
+    let root = scratch();
+    write(&root, "_quarto.yml", "project:\n  type: website\n");
+    write(&root, "styles/x.css", ".a { color: red; }\n");
+    write(
+        &root,
+        "posts/one/page.html",
+        &page(r#"<link rel="stylesheet" href="../../styles/x.css">"#),
+    );
+    let page_path = root.join("posts/one/page.html");
+    let out = root.join("out.html");
+    let output = octavo(&[page_path.as_os_str(), out.as_os_str()]);
+    assert!(output.status.success(), "{output:?}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
 fn a_file_that_cannot_be_found_is_named_in_the_error() {
     let root = scratch();
     write(

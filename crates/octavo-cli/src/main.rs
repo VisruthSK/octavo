@@ -708,6 +708,7 @@ fn failure(input: &Path, error: &OctavoError) -> String {
 }
 
 const PARENTS_SEARCHED: usize = 9;
+const PROJECT_MARKERS: [&str; 3] = ["_quarto.yml", "_quarto.yaml", "site_libs"];
 
 const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 octavo";
 const DOWNLOAD_LIMIT: u64 = 64 * 1024 * 1024;
@@ -715,6 +716,7 @@ const DOWNLOAD_LIMIT: u64 = 64 * 1024 * 1024;
 struct FsResources {
     page_dir: PathBuf,
     extra: Vec<PathBuf>,
+    roots: Vec<PathBuf>,
     agent: Option<ureq::Agent>,
     failed: HashSet<String>,
 }
@@ -732,9 +734,27 @@ impl FsResources {
                 .build()
                 .into()
         });
+        let project = page_dir
+            .ancestors()
+            .take(PARENTS_SEARCHED)
+            .find(|directory| {
+                PROJECT_MARKERS
+                    .iter()
+                    .any(|marker| directory.join(marker).exists())
+            })
+            .map(Path::to_path_buf);
+        let roots = extra
+            .iter()
+            .cloned()
+            .chain(std::env::current_dir())
+            .chain(project)
+            .chain([page_dir.clone()])
+            .filter_map(|directory| fs::canonicalize(directory).ok())
+            .collect();
         FsResources {
             page_dir,
             extra: extra.to_vec(),
+            roots,
             agent,
             failed: HashSet::new(),
         }
@@ -774,6 +794,21 @@ impl FsResources {
             self.failed.insert(url);
         }
         fetched.ok()
+    }
+
+    fn is_allowed(&self, file: &Path) -> bool {
+        let is_generated = |part: std::path::Component| {
+            let name = part.as_os_str().to_string_lossy();
+            name == "site_libs" || name.ends_with("_files")
+        };
+        let beside_the_page = || {
+            self.page_dir
+                .ancestors()
+                .take(PARENTS_SEARCHED)
+                .filter_map(|directory| file.strip_prefix(directory).ok())
+                .any(|rest| rest.components().next().is_some_and(is_generated))
+        };
+        self.roots.iter().any(|root| file.starts_with(root)) || beside_the_page()
     }
 
     fn candidates(&self, relative: &str, from: &str) -> Vec<PathBuf> {
@@ -823,9 +858,17 @@ impl Resources for FsResources {
             .ok()?;
         self.candidates(&decoded, from)
             .into_iter()
-            .find_map(|path| {
-                let bytes = fs::read(&path).ok()?;
-                let id = fs::canonicalize(&path).unwrap_or(path);
+            .filter_map(|path| fs::canonicalize(path).ok())
+            .filter(|path| path.is_file())
+            .find_map(|id| {
+                if !self.is_allowed(&id) {
+                    eprintln!(
+                        "{WARN}warning{WARN:#}: {} was not embedded, because it is outside the page's folder and project. Name its folder with --resource-path to allow it",
+                        id.display()
+                    );
+                    return None;
+                }
+                let bytes = fs::read(&id).ok()?;
                 Some(Loaded {
                     bytes,
                     id: id.to_string_lossy().into_owned(),
