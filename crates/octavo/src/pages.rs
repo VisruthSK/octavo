@@ -175,7 +175,7 @@ fn dead_libraries(doc: &Doc, page: &str, site: &Site) -> Vec<Edit> {
             .filter(|(key, _)| !site.loaded.contains(*key))
             .any(|(_, text)| text.contains(global))
     };
-    quarto::dead_libraries(&scripts, &doc.markup(), named_indirectly)
+    quarto::dead_libraries(doc, &scripts, &doc.markup(), named_indirectly)
 }
 
 fn shareable_scripts(

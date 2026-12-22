@@ -60,11 +60,21 @@ const LIBRARIES: [Bundled; 5] = [
     },
 ];
 
+const QUARTO_1_GENERATORS: [&str; 2] = ["quarto-1.", "quarto-99."];
+
 const NULL_OBJECT: &str = "let n=new Proxy(function(){},{get:(_,k)=>k==Symbol.toPrimitive?()=>\"\":n,apply:()=>n,construct:()=>n});";
 // In 12 real documents each library signature starts within 100 bytes of its script,
 // and the shortest library script is 5.9 KB.
 const BANNER_BYTES: usize = 300;
 const MIN_LIBRARY_BYTES: usize = 2000;
+
+fn is_from_quarto_1(doc: &Doc) -> bool {
+    doc.generator().is_none_or(|generator| {
+        QUARTO_1_GENERATORS
+            .iter()
+            .any(|prefix| generator.starts_with(prefix))
+    })
+}
 
 pub(crate) fn stage(doc: &Doc, markup: &Words) -> Vec<Edit> {
     let scripts: Vec<(&Tag, Cow<str>)> = doc
@@ -73,14 +83,18 @@ pub(crate) fn stage(doc: &Doc, markup: &Words) -> Vec<Edit> {
         .filter(|t| t.element == Element::Script)
         .filter_map(|t| doc.script_text(t).map(|text| (t, text)))
         .collect();
-    dead_libraries(&scripts, markup, |_| false)
+    dead_libraries(doc, &scripts, markup, |_| false)
 }
 
 pub(crate) fn dead_libraries(
+    doc: &Doc,
     scripts: &[(&Tag, Cow<str>)],
     markup: &Words,
     named_elsewhere: impl Fn(&str) -> bool,
 ) -> Vec<Edit> {
+    if !is_from_quarto_1(doc) {
+        return Vec::new();
+    }
     let mut dead: Vec<(&Bundled, &Tag)> = Vec::new();
     for lib in &LIBRARIES {
         let alive =
