@@ -1,5 +1,8 @@
 use image::{ColorType, ImageEncoder, codecs::png};
-use octavo::{ImageEncoding, ImageFormat, Mode, Options, SiteError, SiteKind, optimize_directory};
+use octavo::{
+    ImageEncoding, ImageFormat, Mode, Options, SiteError, SiteKind, audit_directory,
+    optimize_directory,
+};
 use skrifa::{FontRef, MetadataProvider};
 use std::{
     fs,
@@ -1063,4 +1066,95 @@ fn a_second_run_replaces_the_version_of_a_stylesheet() {
     let (once, _) = run(&versioned_site(r#"<p class="a b">x</p>"#));
     let (twice, _) = run(&once);
     assert_eq!(twice.read("index.html").matches("?v=").count(), 1);
+}
+
+fn exactly(site: &Scratch) -> (Scratch, octavo::SiteReport) {
+    let out = Scratch::new();
+    let report = optimize_directory(site.path(), out.path(), &Options::default()).unwrap();
+    (out, report)
+}
+
+#[test]
+fn an_exact_site_keeps_every_rule_and_drops_comments() {
+    let site = Scratch::new();
+    site.write(
+        "style.css",
+        "@charset \"UTF-8\";\n/* note */\n.a { color: red; }\n.unused { color: blue; }\n",
+    );
+    site.write(
+        "index.html",
+        page(
+            r#"<link rel="stylesheet" href="style.css">"#,
+            r#"<p class="a">x</p>"#,
+        ),
+    );
+    let (out, _) = exactly(&site);
+    let css = out.read("style.css");
+    assert!(css.starts_with("@charset \"UTF-8\";"), "{css}");
+    assert!(css.contains(".a") && css.contains(".unused"), "{css}");
+    assert!(!css.contains("note"), "{css}");
+}
+
+#[test]
+fn an_exact_site_leaves_a_sheet_whose_charset_could_change() {
+    let site = Scratch::new();
+    let css = "/* note */ @charset \"latin1\";\n.a { color: red; }\n";
+    site.write("style.css", css);
+    site.write(
+        "index.html",
+        page(r#"<link rel="stylesheet" href="style.css">"#, "<p>x</p>"),
+    );
+    let (out, _) = exactly(&site);
+    assert_eq!(out.read("style.css"), css);
+}
+
+#[test]
+fn an_exact_site_keeps_script_names_and_license_notices() {
+    let site = Scratch::new();
+    site.write(
+        "app.js",
+        "/*! Library, MIT */\n// note\nfunction greet(person) {\n  return person + 1;\n}\ngreet(2);\n",
+    );
+    site.write(
+        "index.html",
+        page(r#"<script src="app.js"></script>"#, "<p>x</p>"),
+    );
+    let (out, _) = exactly(&site);
+    let code = out.read("app.js");
+    assert!(
+        code.contains("Library, MIT") && code.contains("person"),
+        "{code}"
+    );
+    assert!(!code.contains("note"), "{code}");
+}
+
+#[test]
+fn an_exact_site_moves_no_script_and_keeps_fonts_whole() {
+    let site = Scratch::new();
+    font_site(&site);
+    let body = format!("<p>x</p><script>{}</script>", shared_code());
+    let head = r#"<link rel="stylesheet" href="style.css">"#;
+    site.write("index.html", page(head, &body));
+    site.write("other.html", page(head, &body));
+    let (out, _) = exactly(&site);
+    assert!(shared_files(&out).is_empty());
+    let font = out.bytes("fonts/t.woff2");
+    assert!(maps(&font, 'A') && maps(&font, 'Ω'));
+    assert!(out.read("style.css").contains("fonts/t.woff2?v="));
+}
+
+#[test]
+fn an_audit_reports_what_a_run_reports_and_writes_nothing() {
+    let case = Case::new();
+    let input = site_in(case.path());
+    let before = tree(case.path());
+    let options = Options::new(Mode::Serve);
+    let audit = audit_directory(&input, &options).unwrap();
+    assert_eq!(tree(case.path()), before);
+    assert_eq!(audit.pages, 1);
+    assert_eq!(audit.files, 3);
+    assert_eq!(
+        optimize_directory(&input, &case.output(), &options).unwrap(),
+        audit
+    );
 }

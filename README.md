@@ -5,7 +5,7 @@ Octavo makes Quarto HTML files smaller. Give it a rendered page and it writes on
 ```sh
 octavo report.html                          # writes report.min.html, changing nothing a browser can see, about 1.4 times smaller on the corpus subset
 octavo report.html --level serve            # several times smaller, removes what the page does not use
-octavo deck.html small.html --lossy-images  # AVIF, much smaller, not pixel-exact
+octavo deck.html small.html --level serve --lossy-images  # AVIF, much smaller, not pixel-exact
 octavo report.html --maximum                # slowest, smallest output. Not reccomended.
 octavo report.html --resource-path assets   # also look for linked files in assets
 octavo --audit report.html                  # what each step would save
@@ -237,10 +237,14 @@ A web file that cannot be downloaded does not stop the run. It is reported as a 
 
 ```sh
 octavo _site                  # writes _site.min
+octavo _site --level serve     # smaller, removes what no page uses
+octavo _site --audit           # shows the savings, writes nothing
 octavo _site public           # writes public
 octavo _site _site --in-place  # rewrites in place, which cannot be undone
 node verify/site.mjs _site _site.min   # compare every page in Chromium, add --lossy after --lossy-images
 ```
+
+A site goes through `exact` unless you pass `--level serve`. At `exact`, comments and spare whitespace leave stylesheets and scripts, WOFF, TrueType and OpenType fonts become WOFF2 with every character, PNG images are recompressed without changing a pixel, and pages change as a single page does at `exact`. Every rule, script and library stays. The rest of this section describes `--level serve`.
 
 Octavo reads every page, builds one index of the words used by all pages and all scripts, and then changes each page and each shared file once:
 

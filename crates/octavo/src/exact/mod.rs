@@ -4,8 +4,8 @@ pub(crate) mod oracle;
 mod corpus;
 
 use crate::{
-    Options, Transform, Warning, data,
-    doc::{Doc, Edit},
+    Licenses, Options, Transform, Warning, data,
+    doc::{Doc, Edit, Edits},
     fonts,
     html::{AttrName, Element, Tag},
     images::{self, MemoryBudget},
@@ -566,7 +566,7 @@ fn can_unquote(src: &str, v_span: &Range<usize>) -> bool {
     true
 }
 
-fn minify_script(source: &str) -> Option<String> {
+fn minify_script(source: &str, licenses: Licenses) -> Option<String> {
     if source.trim().is_empty() {
         return None;
     }
@@ -582,7 +582,7 @@ fn minify_script(source: &str) -> Option<String> {
     }
     let options = oxc::codegen::CodegenOptions {
         minify: true,
-        comments: oxc::codegen::CommentOptions::disabled(),
+        comments: crate::js::kept_comments(licenses),
         ..oxc::codegen::CodegenOptions::default()
     };
     let candidate = oxc::codegen::Codegen::new()
@@ -885,6 +885,48 @@ pub(crate) fn stage(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<Warning>) {
     (edits, warnings)
 }
 
+const UTF8_CHARSET: &str = "@charset \"utf-8\";";
+
+pub(crate) fn stylesheet_file(css: &str, options: &Options) -> Option<String> {
+    let (charset, rules) = css
+        .split_at_checked(UTF8_CHARSET.len())
+        .filter(|(start, _)| {
+            start.starts_with("@charset \"") && start.eq_ignore_ascii_case(UTF8_CHARSET)
+        })
+        .unwrap_or(("", css));
+    let lowercase = rules.to_ascii_lowercase();
+    if lowercase.contains("</style")
+        || lowercase.contains("@charset")
+        || rules.starts_with('\u{feff}')
+    {
+        return None;
+    }
+    let wrapped = format!("<style>{rules}</style>");
+    let doc = Doc::new(&wrapped);
+    let (mut edits, mut warnings) = tag_edits(&doc, doc.tags().first()?, true, None, options);
+    deduplicate_font_sources(&doc, &mut edits, &mut warnings);
+    let smaller = Edits::new(edits).apply(&wrapped);
+    let rules = smaller.strip_prefix("<style>")?.strip_suffix("</style>")?;
+    Some(format!("{charset}{rules}"))
+}
+
+pub(crate) fn script_file(code: &str, options: &Options) -> Option<String> {
+    minify_script(code, options.licenses())
+        .filter(|candidate| oracle::js_token_stream(code, candidate))
+}
+
+pub(crate) fn font_file(bytes: &[u8], options: &Options) -> Option<Vec<u8>> {
+    fonts::exact_transcode(bytes, options.tuning, options.cache_directory.as_deref())
+        .filter(|woff2| oracle::font(bytes, woff2))
+}
+
+pub(crate) fn png_file(bytes: &[u8], options: &Options) -> Option<Vec<u8>> {
+    images::exact_candidates(bytes, options.tuning, None)
+        .into_iter()
+        .map(|(_, png)| png)
+        .find(|png| oracle::image(bytes, png))
+}
+
 fn flattened(parts: Vec<(Vec<Edit>, Vec<Warning>)>) -> (Vec<Edit>, Vec<Warning>) {
     let mut edits = Vec::new();
     let mut warnings = Vec::new();
@@ -1092,7 +1134,7 @@ fn tag_edits(
             crate::js::ScriptKind::Classic | crate::js::ScriptKind::Module
         ) {
             let code = &doc.src()[body.clone()];
-            if let Some(candidate) = minify_script(code) {
+            if let Some(candidate) = minify_script(code, options.licenses()) {
                 let is_proven = oracle::js_token_stream(code, &candidate);
                 let target = tag.label().to_string();
                 if !is_proven {

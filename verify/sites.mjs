@@ -35,9 +35,12 @@ async function check({ name, searches }, original, level) {
     await execute(binary, [original, output, ...args], { maxBuffer: 1 << 26 });
     return output;
   };
-  const optimized = await optimize("min");
+  const optimized = await optimize("min", "--level", "serve");
   const problems = [...await compareSite(original, optimized, { level }), ...await compareSearch(original, optimized, searches)];
-  const lossy = await optimize("lossy", "--lossy-images");
+  const exact = await optimize("exact", "--level", "exact");
+  const exactProblems = [...await compareSite(original, exact, { level: "exact" }), ...await compareSearch(original, exact, searches)];
+  problems.push(...exactProblems.map((problem) => `--level exact: ${problem}`));
+  const lossy = await optimize("lossy", "--level", "serve", "--lossy-images");
   const reencoded = reencodedImages(lossy).length - reencodedImages(original).length;
   if (reencoded) {
     console.log(`${reencoded} images re-encoded`);

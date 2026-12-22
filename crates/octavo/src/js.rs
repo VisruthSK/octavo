@@ -71,14 +71,7 @@ pub(crate) fn minify(code: &str, kind: ScriptKind, licenses: Licenses) -> Option
         .scoping;
     let codegen = CodegenOptions {
         minify: true,
-        comments: CommentOptions {
-            legal: if licenses == Licenses::Keep {
-                LegalComment::Inline
-            } else {
-                LegalComment::None
-            },
-            ..CommentOptions::disabled()
-        },
+        comments: kept_comments(licenses),
         ..CodegenOptions::default()
     };
     Some(
@@ -151,7 +144,18 @@ fn unique_source(doc: &Doc, source: &str) -> bool {
         == 1
 }
 
-fn looks_minified(code: &str) -> bool {
+pub(crate) fn kept_comments(licenses: Licenses) -> CommentOptions {
+    CommentOptions {
+        legal: if licenses == Licenses::Keep {
+            LegalComment::Inline
+        } else {
+            LegalComment::None
+        },
+        ..CommentOptions::disabled()
+    }
+}
+
+pub(crate) fn looks_minified(code: &str) -> bool {
     code.len() > 2000 && code.lines().count() * 200 < code.len()
 }
 
