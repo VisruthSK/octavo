@@ -94,13 +94,6 @@ jobs:
         run: |
           if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 HEAD -- verify .github/workflows/corpus.yml; then verifier=false; else verifier=true; fi
           echo "verifier=$verifier" >> "$GITHUB_OUTPUT"
-      - id: keys
-        env:
-          ORIGINALS: ${{ hashFiles('corpus/sources.json', 'corpus/selection.json', 'corpus/fonts.json', 'corpus/upstream.mjs') }}
-          CAPTURES: ${{ hashFiles('verify/*.mjs', 'verify/engines/*', 'verify/package-lock.json', 'corpus/*.mjs', 'corpus/selection.json', 'corpus/manifest.json', 'corpus/fonts.json') }}
-        run: |
-          echo "originals=originals-$ORIGINALS" >> "$GITHUB_OUTPUT"
-          echo "captures=captures-$CAPTURES" >> "$GITHUB_OUTPUT"
       - id: playwright
         run: |
           version=$(jq -er '.dependencies["playwright-core"]' verify/package.json)
@@ -108,6 +101,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - id: keys
+        env:
+          ORIGINALS: ${{ hashFiles('corpus/sources.json', 'corpus/selection.json', 'corpus/fonts.json', 'corpus/upstream.mjs', 'corpus/gate.mjs') }}
+          DOCUMENTS: ${{ hashFiles('corpus/selection.json', 'corpus/manifest.json', 'corpus/fonts.json') }}
+        run: |
+          echo "originals=originals-$ORIGINALS" >> "$GITHUB_OUTPUT"
+          verifier=$(node --input-type=module -e 'import { verifierHash } from "./verify/verdicts.mjs"; console.log(verifierHash());')
+          echo "captures=captures-$verifier-$DOCUMENTS" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v6
         with:
           path: costs-cache
@@ -191,10 +192,11 @@ jobs:
     if: needs.plan.outputs.tier != 'select'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    env:
-      CARGO_PROFILE_RELEASE_LTO: ${{ needs.plan.outputs.tier == 'subset' && 'off' || 'true' }}
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ needs.plan.outputs.tier == 'subset' && '16' || '1' }}
     steps:
+      - if: needs.plan.outputs.tier == 'full'
+        run: |
+          echo CARGO_PROFILE_RELEASE_LTO=true >> "$GITHUB_ENV"
+          echo CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -204,7 +206,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ needs.plan.outputs.tier }}
+          shared-key: ${{ needs.plan.outputs.tier == 'full' && 'release-full' || 'release' }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo build --locked --release
       - uses: actions/upload-artifact@v7
@@ -228,23 +230,34 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - id: full
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            corpus/.cache/rendered
+            corpus/.cache/fonts
+          key: ${{ needs.plan.outputs.originals }}-full
+          lookup-only: true
       - id: originals
+        if: steps.full.outputs.cache-hit != 'true'
         uses: actions/cache@v6
         with:
           path: |
             corpus/.cache/rendered
             corpus/.cache/fonts
-          key: ${{ needs.plan.outputs.originals }}
-      - if: steps.originals.outputs.cache-hit != 'true'
+          key: ${{ needs.plan.outputs.originals }}-${{ needs.plan.outputs.tier }}
+      - if: steps.full.outputs.cache-hit != 'true' && steps.originals.outputs.cache-hit != 'true'
         run: |
           curl -fsSL --retry 5 -o quarto.tar.gz https://github.com/quarto-dev/quarto-cli/releases/download/v1.11.9/quarto-1.11.9-linux-amd64.tar.gz
           mkdir -p /opt/quarto
           tar -xzf quarto.tar.gz -C /opt/quarto --strip-components=1
           echo /opt/quarto/bin >> "$GITHUB_PATH"
-      - if: steps.originals.outputs.cache-hit != 'true'
+      - if: steps.full.outputs.cache-hit != 'true' && steps.originals.outputs.cache-hit != 'true'
+        env:
+          TIER: ${{ needs.plan.outputs.tier }}
         run: |
           node corpus/build.mjs --check
-          node corpus/upstream.mjs --jobs 4
+          node corpus/upstream.mjs --jobs 4 --tier "$TIER"
 
   engines:
     name: ${{ matrix.browser }} checks (${{ needs.plan.outputs.tier }}, shard ${{ matrix.shard }})
@@ -292,7 +305,8 @@ jobs:
           path: |
             corpus/.cache/rendered
             corpus/.cache/fonts
-          key: ${{ needs.plan.outputs.originals }}
+          key: ${{ needs.plan.outputs.originals }}-full
+          restore-keys: ${{ needs.plan.outputs.originals }}-
           fail-on-cache-miss: true
       - run: node corpus/build.mjs --check
       - uses: actions/cache/restore@v6
@@ -446,7 +460,8 @@ jobs:
           path: |
             corpus/.cache/rendered
             corpus/.cache/fonts
-          key: ${{ needs.plan.outputs.originals }}
+          key: ${{ needs.plan.outputs.originals }}-full
+          restore-keys: ${{ needs.plan.outputs.originals }}-
           fail-on-cache-miss: true
       - run: node corpus/build.mjs --check
       - env:

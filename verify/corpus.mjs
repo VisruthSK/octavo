@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -304,7 +304,6 @@ export async function runCorpus() {
   };
 
   const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-  const scenarioHash = sha256(Buffer.concat(readdirSync(join(root, "corpus")).filter((name) => name.endsWith(".mjs")).sort().flatMap((name) => [Buffer.from(name), readFileSync(join(root, "corpus", name))])));
 
   const binaryVersion = (await run(["--version", ...octavoArgs])).stdout.trim();
   const costs = readCosts();
@@ -477,7 +476,7 @@ export async function runCorpus() {
       const cachedEntries = [];
       for (const entry of entries) {
         const optimized = sha256(readFileSync(entry.output));
-        const key = verdictKey({ original: originalBytes, optimized, level: entry.level, verifier, browser: identity, scenarios: scenarioHash, version: binaryVersion });
+        const key = verdictKey({ original: originalBytes, optimized, level: entry.level, verifier, browser: identity, version: binaryVersion });
         const started = process.hrtime.bigint();
         const verdict = verdictCache ? readVerdict(key) : null;
         timing.cached += Number(process.hrtime.bigint() - started) / 1e6;
