@@ -2649,7 +2649,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 3329594,
+      "bytes": 4234388,
       "scriptBytes": 766452,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -2838,7 +2838,7 @@
         "navbar"
       ]
     },
-    "tier": "full"
+    "tier": "subset"
   },
   {
     "id": "quarto-cli-playwright-dashboard-hash-navigation",
@@ -3564,7 +3564,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2493110,
+      "bytes": 4242686,
       "scriptBytes": 168542,
       "styleBytes": 342705,
       "imageBytes": 0,
@@ -3741,7 +3741,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 3192112,
+      "bytes": 4096906,
       "scriptBytes": 168043,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -3778,7 +3778,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2517178,
+      "bytes": 3421972,
       "scriptBytes": 168043,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -3815,7 +3815,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2516976,
+      "bytes": 3421770,
       "scriptBytes": 168043,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -3852,7 +3852,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2516927,
+      "bytes": 3421721,
       "scriptBytes": 168043,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -3889,7 +3889,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2495896,
+      "bytes": 4669601,
       "scriptBytes": 168043,
       "styleBytes": 342705,
       "imageBytes": 0,
@@ -3926,7 +3926,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2545066,
+      "bytes": 4060004,
       "scriptBytes": 168043,
       "styleBytes": 342705,
       "imageBytes": 0,
@@ -3963,7 +3963,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2487721,
+      "bytes": 4237297,
       "scriptBytes": 168043,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -4074,7 +4074,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2487884,
+      "bytes": 4237460,
       "scriptBytes": 168043,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -6206,7 +6206,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 1185530,
+      "bytes": 1490666,
       "scriptBytes": 158693,
       "styleBytes": 342705,
       "imageBytes": 0,
@@ -7013,7 +7013,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 1212823,
+      "bytes": 1212824,
       "scriptBytes": 158693,
       "styleBytes": 342705,
       "imageBytes": 0,
@@ -8798,7 +8798,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 3681196,
+      "bytes": 4020726,
       "scriptBytes": 347330,
       "styleBytes": 76058,
       "imageBytes": 1146,
@@ -9166,7 +9166,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 1201025,
+      "bytes": 1201026,
       "scriptBytes": 158693,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -9806,7 +9806,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 3475349,
+      "bytes": 3475350,
       "scriptBytes": 347330,
       "styleBytes": 76058,
       "imageBytes": 1146,
@@ -12581,7 +12581,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2504072,
+      "bytes": 6294707,
       "scriptBytes": 158693,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -13262,7 +13262,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2792828,
+      "bytes": 3094426,
       "scriptBytes": 222207,
       "styleBytes": 341401,
       "imageBytes": 31496,
@@ -13288,7 +13288,7 @@
         "darkToggle"
       ]
     },
-    "tier": "subset"
+    "tier": "full"
   },
   {
     "id": "quarto-cli-smoke-all-brand-logo-theme-dark-mode-yes-dark-logo",
@@ -13301,7 +13301,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2792836,
+      "bytes": 3094434,
       "scriptBytes": 222207,
       "styleBytes": 341401,
       "imageBytes": 31496,
@@ -13375,7 +13375,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2507030,
+      "bytes": 5626388,
       "scriptBytes": 158693,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -14478,7 +14478,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2761123,
+      "bytes": 3665917,
       "scriptBytes": 222239,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -14517,7 +14517,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2517501,
+      "bytes": 3422295,
       "scriptBytes": 168043,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -14554,7 +14554,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 1862020,
+      "bytes": 2907256,
       "scriptBytes": 167809,
       "styleBytes": 342705,
       "imageBytes": 0,
@@ -14591,7 +14591,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 1857298,
+      "bytes": 3947770,
       "scriptBytes": 167809,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -14628,7 +14628,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 1199415,
+      "bytes": 2244651,
       "scriptBytes": 158693,
       "styleBytes": 342705,
       "imageBytes": 0,
@@ -14663,7 +14663,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 1201457,
+      "bytes": 1958926,
       "scriptBytes": 158693,
       "styleBytes": 342705,
       "imageBytes": 0,
@@ -14768,7 +14768,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 1198069,
+      "bytes": 2243305,
       "scriptBytes": 158693,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -14803,7 +14803,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 1201682,
+      "bytes": 1503280,
       "scriptBytes": 158693,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -14838,7 +14838,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2514116,
+      "bytes": 6554618,
       "scriptBytes": 168043,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -14913,7 +14913,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 2751126,
+      "bytes": 5087313,
       "scriptBytes": 212953,
       "styleBytes": 341401,
       "imageBytes": 0,
@@ -16910,7 +16910,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 1287610,
+      "bytes": 1589208,
       "scriptBytes": 244020,
       "styleBytes": 342705,
       "imageBytes": 0,
@@ -16988,7 +16988,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 1287968,
+      "bytes": 2013695,
       "scriptBytes": 244020,
       "styleBytes": 342705,
       "imageBytes": 0,
@@ -17062,7 +17062,7 @@
     },
     "quarto": "1.11.9",
     "features": {
-      "bytes": 1287648,
+      "bytes": 1589246,
       "scriptBytes": 244020,
       "styleBytes": 342705,
       "imageBytes": 0,

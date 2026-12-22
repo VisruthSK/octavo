@@ -48,7 +48,7 @@
     "id": "quarto-cli-playwright-revealjs-multiplex",
     "path": "playwright/revealjs/multiplex.qmd",
     "reason": "differs from itself between two loads",
-    "detail": "requests: http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling&t=QATnKXg,http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling&t=QATnKvd,http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling"
+    "detail": "requests: http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling&t=QAUVEfm,http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling&t=QAUVF10,http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling"
   },
   {
     "id": "quarto-cli-quarto-required",
