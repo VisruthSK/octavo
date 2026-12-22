@@ -162,22 +162,38 @@ pub(crate) struct Rewritten {
 pub(crate) fn exact_transcode(
     bytes: &[u8],
     tuning: Tuning,
-    _cache: Option<&Path>,
+    cache: Option<&Path>,
 ) -> Option<Vec<u8>> {
+    let quality = tuning.woff2_quality.min(11);
+    let entry = cache.map(|root| {
+        let key = cache::key(&[b"exact", bytes, &[quality]]);
+        (root.join(cache::FONTS), key)
+    });
+    if let Some(woff2) = entry
+        .as_ref()
+        .and_then(|(directory, key)| cache::load(directory, key))
+        .filter(|woff2| woff2.starts_with(b"wOF2"))
+    {
+        return Some(woff2);
+    }
     let sfnt = match bytes.get(..4)? {
         b"wOFF" => Cow::Owned(wuff::decompress_woff1(bytes).ok()?),
         b"wOF2" => Cow::Owned(wuff::decompress_woff2(bytes).ok()?),
         _ => Cow::Borrowed(bytes),
     };
-    ttf2woff2::encode_with_options(
+    let woff2 = ttf2woff2::encode_with_options(
         &sfnt,
         ttf2woff2::EncodeOptions {
-            quality: ttf2woff2::BrotliQuality::from(tuning.woff2_quality.min(11)),
+            quality: ttf2woff2::BrotliQuality::from(quality),
             transform_glyf_loca: false,
             threads: None,
         },
     )
-    .ok()
+    .ok()?;
+    if let Some((directory, key)) = &entry {
+        cache::store(directory, key, &woff2);
+    }
+    Some(woff2)
 }
 
 fn collect_usage(sheets: &mut [Option<StyleSheet<'_>>], loose: &[&str]) -> Usage {

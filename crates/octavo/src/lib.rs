@@ -1136,7 +1136,7 @@ pub fn simplify(src: &str, options: Options) -> Result<Simplified, Error> {
         .collect();
     let html = edits.apply(src);
     Ok(Simplified {
-        scanned: html::Scanned::new(html),
+        html,
         original: src.to_string(),
         exact: options.exact,
         compression: options.compression,
@@ -1168,7 +1168,7 @@ pub fn simplify(src: &str, options: Options) -> Result<Simplified, Error> {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct Simplified {
-    scanned: html::Scanned,
+    html: String,
     original: String,
     exact: bool,
     applied: Vec<Applied>,
@@ -1230,7 +1230,7 @@ impl Simplified {
             };
         }
         let unpacked = || Output {
-            html: self.scanned.html().to_string(),
+            html: self.html.clone(),
             applied: self.applied.clone(),
             skipped: self.skipped.clone(),
             warnings: self.warnings.clone(),
@@ -1238,8 +1238,8 @@ impl Simplified {
         if matches!(mode, Mode::Serve | Mode::Exact) {
             return unpacked();
         }
-        let Some(packed) = pack::run(&self.scanned, mode, self.compression.tuning())
-            .filter(|p| p.html.len() < self.scanned.html().len())
+        let Some(packed) = pack::run(&self.html, mode, self.compression.tuning())
+            .filter(|p| p.html.len() < self.html.len())
         else {
             return unpacked();
         };
@@ -1247,7 +1247,7 @@ impl Simplified {
         applied.push(Applied {
             transform: Transform::Packed,
             target: Target::Resources(packed.blobs),
-            before: self.scanned.html().len(),
+            before: self.html.len(),
             after: packed.html.len(),
             rule: Rule::PackResources,
             evidence: EvidenceClass::Generic,

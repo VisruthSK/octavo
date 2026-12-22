@@ -79,7 +79,7 @@ pub(crate) struct WordParts {
 
 pub(crate) struct Doc<'a> {
     src: &'a str,
-    tags: Vec<Tag>,
+    tags: Vec<Tag<'a>>,
     found_html: bool,
 }
 
@@ -93,11 +93,11 @@ impl<'a> Doc<'a> {
         }
     }
 
-    pub(crate) fn src(&self) -> &str {
+    pub(crate) fn src(&self) -> &'a str {
         self.src
     }
 
-    pub(crate) fn tags(&self) -> &[Tag] {
+    pub(crate) fn tags(&self) -> &[Tag<'a>] {
         &self.tags
     }
 

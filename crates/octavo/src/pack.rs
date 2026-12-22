@@ -2,7 +2,7 @@ use crate::{
     Licenses, Mode, Tuning,
     ascii::contains_ignore_case,
     data::{self, Mime},
-    html::{AttrName, Attribute, Element, Rel, Scanned, Tag},
+    html::{self, AttrName, Attribute, Element, Rel, Tag},
     js::{self, ScriptKind},
 };
 use base91::{
@@ -37,7 +37,7 @@ enum Kind {
 struct Candidate<'a> {
     kind: Kind,
     text: Cow<'a, str>,
-    attrs: Vec<Attribute>,
+    attrs: Vec<Attribute<'a>>,
 }
 
 struct Site {
@@ -50,14 +50,13 @@ pub(crate) struct Packed {
     pub(crate) blobs: NonZeroUsize,
 }
 
-pub(crate) fn run(scanned: &Scanned, mode: Mode, tuning: Tuning) -> Option<Packed> {
-    let src = scanned.html();
+pub(crate) fn run(src: &str, mode: Mode, tuning: Tuning) -> Option<Packed> {
     if mode == Mode::Serve || contains_ignore_case(src, "content-security-policy") {
         return None;
     }
     let mut blobs = Blobs::default();
     let mut sites: Vec<Site> = Vec::new();
-    for tag in scanned.tags().iter().filter(|t| !t.in_svg) {
+    for tag in html::scan(src).tags.iter().filter(|t| !t.in_svg) {
         if let Some(c) = candidate(src, tag, mode) {
             sites.push(Site {
                 span: tag.span.clone(),
@@ -88,7 +87,7 @@ pub(crate) fn run(scanned: &Scanned, mode: Mode, tuning: Tuning) -> Option<Packe
     })
 }
 
-fn candidate<'a>(src: &'a str, tag: &Tag, mode: Mode) -> Option<Candidate<'a>> {
+fn candidate<'a>(src: &'a str, tag: &Tag<'a>, mode: Mode) -> Option<Candidate<'a>> {
     let styles = mode == Mode::Archive;
     let (kind, text) = match tag.element {
         Element::Script
