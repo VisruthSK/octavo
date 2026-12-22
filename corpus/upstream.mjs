@@ -309,8 +309,9 @@ export async function withLinkedRender(entry, work) {
   return inDirectory(directory, async () => {
     discard();
     try {
-      await render(file, undefined, false);
-      return await work({ page: existsSync(page) ? page : null, output, root });
+      let result;
+      for (let attempt = 0; attempt < 2 && !existsSync(page); attempt += 1) result = await render(file, undefined, false);
+      return await work(existsSync(page) ? { page, output, root } : { reason: failureReason(result) });
     } finally {
       discard();
     }
