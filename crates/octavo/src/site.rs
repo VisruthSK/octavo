@@ -1,8 +1,8 @@
 use crate::{
-    Licenses, Options, Transform,
+    Licenses, Mode, Options, Transform,
     css::{self, WidthRule},
     doc::{Doc, Edit, Edits},
-    fonts,
+    exact, fonts,
     html::{AttrName, Element},
     images, js,
     pages::{self, Page, Site},
@@ -125,6 +125,10 @@ fn io_error(path: &Path, source: io::Error) -> SiteError {
     }
 }
 
+pub fn audit_directory(input: &Path, options: &Options) -> Result<SiteReport, SiteError> {
+    Ok(plan_directory(input, options)?.report)
+}
+
 pub fn optimize_directory(
     input: &Path,
     output: &Path,
@@ -220,6 +224,7 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
         .map(|path| fs::metadata(path).map_or(0, |meta| meta.len()))
         .sum();
 
+    let is_exact = options.mode == Mode::Exact;
     let licenses = options.licenses();
     let tuning = options.tuning;
     let keys: BTreeSet<String> = sources.keys().cloned().collect();
@@ -304,14 +309,17 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
     let optimized_sheets: BTreeMap<String, String> = sheet_texts
         .par_iter()
         .map(|(key, text)| {
-            let better = optimize_stylesheet(text, &words, options, licenses)
-                .filter(|better| better.len() < text.len());
+            let better = if is_exact {
+                exact::stylesheet_file(text, options)
+            } else {
+                optimize_stylesheet(text, &words, options, licenses)
+            }
+            .filter(|better| better.len() < text.len());
             (key.clone(), better.unwrap_or_else(|| text.clone()))
         })
         .collect();
 
-    let subset = options
-        .subset_text_fonts
+    let subset = (options.subset_text_fonts && !is_exact)
         .then(|| {
             site_text_charset(
                 &keys,
@@ -340,6 +348,7 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
             let bytes = fs::read(&sources[key]).ok()?;
             let woff2 = match &subset {
                 Some(chars) => fonts::woff2_file_subsets(&bytes, chars, tuning),
+                None if is_exact => exact::font_file(&bytes, options),
                 None => fonts::woff2_file(&bytes, options.cache_directory.as_deref(), tuning),
             }?;
             let target = woff2_name(key);
@@ -394,7 +403,7 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
     }
 
     let mut renames: BTreeMap<String, (String, String)> = BTreeMap::new();
-    if let Some(encoding) = options.images
+    if let Some(encoding) = options.images.filter(|_| !is_exact)
         && keys
             .iter()
             .filter(|key| is_page(key))
@@ -502,6 +511,7 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
             .into_iter()
             .map(|(key, text)| (key, text.into_bytes())),
     );
+    report.warnings.extend(optimized.warnings);
     for (key, code) in optimized.shared {
         report.changes.push(SiteChange {
             path: PathBuf::from(&key),
@@ -519,7 +529,12 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
             if module && classic {
                 return None;
             }
-            js::minify_file(text, module, licenses).map(|better| (key.clone(), better))
+            if is_exact {
+                (!js::looks_minified(text)).then(|| exact::script_file(text, options))?
+            } else {
+                js::minify_file(text, module, licenses)
+            }
+            .map(|better| (key.clone(), better))
         })
         .collect();
     for (key, better) in script_changes {
@@ -537,7 +552,11 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
         .filter(|key| key.to_ascii_lowercase().ends_with(".png"))
         .filter_map(|key| {
             let bytes = fs::read(&sources[key]).ok()?;
-            let smaller = images::recompress_png_file(&bytes, tuning)?;
+            let smaller = if is_exact {
+                exact::png_file(&bytes, options)
+            } else {
+                images::recompress_png_file(&bytes, tuning)
+            }?;
             Some((key.clone(), bytes.len() as u64, smaller))
         })
         .collect();

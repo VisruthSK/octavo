@@ -1,6 +1,7 @@
 use crate::{
-    Licenses, Options, Transform, cache, css,
+    Licenses, Mode, Options, Transform, Warning, cache, css,
     doc::{Doc, Edit, Edits},
+    exact,
     html::{AttrName, Element, Tag},
     images,
     js::{self, ScriptKind},
@@ -37,6 +38,7 @@ pub(crate) struct Page<'a> {
 pub(crate) struct Pages {
     pub(crate) texts: BTreeMap<String, String>,
     pub(crate) shared: BTreeMap<String, String>,
+    pub(crate) warnings: Vec<String>,
 }
 
 struct Shareable {
@@ -51,7 +53,33 @@ struct Staged {
     shareable: Vec<Shareable>,
 }
 
+fn optimize_exactly(pages: Vec<Page>, options: &Options) -> Pages {
+    let done: Vec<(&str, Option<String>, Vec<Warning>)> = pages
+        .into_par_iter()
+        .map(|page| {
+            let linked = Edits::new(page.links).apply(page.text);
+            let doc = Doc::new(&linked);
+            let (edits, warnings) = exact::stage(&doc, options);
+            let better = Edits::new(edits).apply(&linked);
+            (page.key, (better != page.text).then_some(better), warnings)
+        })
+        .collect();
+    let mut pages = Pages::default();
+    for (key, better, warnings) in done {
+        pages
+            .texts
+            .extend(better.map(|text| (key.to_string(), text)));
+        pages
+            .warnings
+            .extend(warnings.iter().map(|warning| format!("{key}: {warning}")));
+    }
+    pages
+}
+
 pub(crate) fn optimize(pages: Vec<Page>, site: &Site) -> Pages {
+    if site.options.mode == Mode::Exact {
+        return optimize_exactly(pages, site.options);
+    }
     let (sources, staged): (Vec<(&str, &str)>, Vec<Staged>) = pages
         .into_par_iter()
         .map(|page| ((page.key, page.text), stage(page, site)))
@@ -81,7 +109,11 @@ pub(crate) fn optimize(pages: Vec<Page>, site: &Site) -> Pages {
             (better != text).then(|| (key.to_string(), better))
         })
         .collect();
-    Pages { texts, shared }
+    Pages {
+        texts,
+        shared,
+        warnings: Vec::new(),
+    }
 }
 
 fn stage(page: Page, site: &Site) -> Staged {
