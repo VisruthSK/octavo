@@ -527,6 +527,25 @@ fn a_width_from_the_stylesheet_limits_the_encoding() {
 }
 
 #[test]
+fn a_relative_max_width_only_shrinks_an_image_and_keeps_its_declared_width_as_the_limit() {
+    let site = Scratch::new();
+    site.write(
+        "style.css",
+        ".img-fluid { max-width: 100%; height: auto; }\n",
+    );
+    site.write("figure.png", noisy_png());
+    site.write(
+        "index.html",
+        page(
+            r#"<link rel="stylesheet" href="style.css">"#,
+            r#"<img src="figure.png" class="img-fluid" width="96">"#,
+        ),
+    );
+    let (out, _) = run_lossy(&site);
+    assert_eq!(dimensions(&out.bytes("figure.webp")), (96, 48));
+}
+
+#[test]
 fn an_image_with_an_unknown_size_stays_lossless() {
     let site = Scratch::new();
     site.write("figure.png", noisy_png());

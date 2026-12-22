@@ -1,8 +1,8 @@
 import { webkit as launcher } from "playwright-core";
 import { executableFingerprint } from "./fingerprint.mjs";
+import { forcedStates as readForcedStates } from "./states.mjs";
 
 export { focus } from "./pointer.mjs";
-export { forcedStates } from "./states.mjs";
 
 export const name = "webkit";
 export const label = "WebKit";
@@ -20,6 +20,7 @@ export const identity = (browser, { channel = "" } = {}) => {
   const stamp = executableFingerprint(path);
   return `${label} ${browser.version()} ${path} ${stamp} channel=${channel} args=[]`;
 };
+export const forcedStates = (page, selector, observe, onPhase) => readForcedStates(page, selector, observe, onPhase, { unrendered: false });
 export const settle = (page, settlePage, options) => settlePage(page, options);
 const MISSING_VALUE_EXPRESSION = /\b(null|undefined) is not an object \(evaluating '[^']*'\)/g;
 
