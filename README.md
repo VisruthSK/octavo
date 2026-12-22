@@ -239,7 +239,7 @@ A web file that cannot be downloaded does not stop the run. It is reported as a 
 octavo _site                  # writes _site.min
 octavo _site public           # writes public
 octavo _site _site --in-place  # rewrites in place, which cannot be undone
-node verify/site.mjs _site _site.min   # compare every page in Chromium
+node verify/site.mjs _site _site.min   # compare every page in Chromium, add --lossy after --lossy-images
 ```
 
 Octavo reads every page, builds one index of the words used by all pages and all scripts, and then changes each shared file once:

@@ -635,9 +635,21 @@ pub(crate) struct WidthRule {
     pub(crate) tag: Option<String>,
     pub(crate) classes: Vec<String>,
     pub(crate) ids: Vec<String>,
+    context: Vec<String>,
+    context_tags: Vec<String>,
     pub(crate) width: Option<CssWidth>,
     pub(crate) min_width: Option<CssWidth>,
     pub(crate) max_width: Option<CssWidth>,
+}
+
+impl WidthRule {
+    pub(crate) fn can_apply_among(&self, words: &Words) -> bool {
+        self.context.iter().all(|name| words.has(name))
+            && self
+                .context_tags
+                .iter()
+                .all(|tag| words.has_tag(tag) || words.has(tag))
+    }
 }
 
 pub(crate) fn width_hints(css: &str) -> Vec<WidthRule> {
@@ -649,6 +661,8 @@ pub(crate) fn width_hints(css: &str) -> Vec<WidthRule> {
             tag: None,
             classes: Vec::new(),
             ids: Vec::new(),
+            context: Vec::new(),
+            context_tags: Vec::new(),
             width: Some(CssWidth::Unknown),
             min_width: None,
             max_width: None,
@@ -662,9 +676,14 @@ fn collect_width_rules(list: &CssRuleList<'_>, rules: &mut Vec<WidthRule>) {
         match rule {
             CssRule::Style(style) => {
                 let widths = width_declarations(&style.declarations);
-                for selector in &style.selectors.0 {
-                    rules.push(width_rule(selector, &widths));
-                }
+                rules.extend(
+                    style
+                        .selectors
+                        .0
+                        .iter()
+                        .filter(|selector| !selector.has_pseudo_element())
+                        .map(|selector| width_rule(selector, &widths)),
+                );
                 collect_width_rules(&style.rules, rules);
             }
             CssRule::Media(rule) => collect_width_rules(&rule.rules, rules),
@@ -747,11 +766,36 @@ fn width_rule(
             _ => {}
         }
     }
+    let mut context: Vec<String> = selector
+        .iter_raw_match_order()
+        .filter_map(|component| match component {
+            Component::AttributeInNoNamespaceExists { local_name, .. }
+            | Component::AttributeInNoNamespace { local_name, .. } => {
+                Some(local_name.as_ref().to_string())
+            }
+            _ => None,
+        })
+        .collect();
+    let mut context_tags = Vec::new();
+    for component in selector
+        .iter_raw_match_order()
+        .skip_while(|component| !matches!(component, Component::Combinator(_)))
+    {
+        match component {
+            Component::Class(name) | Component::ID(name) => context.push(name.as_ref().to_string()),
+            Component::LocalName(name) => {
+                context_tags.push(name.lower_name.as_ref().to_string());
+            }
+            _ => {}
+        }
+    }
     WidthRule {
         any_match: any_match || (tag.is_none() && classes.is_empty() && ids.is_empty()),
         tag,
         classes,
         ids,
+        context,
+        context_tags,
         width: widths.0,
         min_width: widths.1,
         max_width: widths.2,

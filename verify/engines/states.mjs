@@ -80,7 +80,9 @@ export const withStateRules = (page, hrefs) =>
     return kept;
   }, { hrefs, names: STATES });
 
-export async function forcedStates(page, selector, observe, onPhase = () => {}) {
+const isRendered = (index) => window[Symbol.for("octavo.interactive")][index].getClientRects().length > 0;
+
+export async function forcedStates(page, selector, observe, onPhase = () => {}, { unrendered = true } = {}) {
   onPhase("forcedStates mirror rules");
   const found = await page.evaluate(MIRROR, STATES);
   const { mirrored, failed } = found;
@@ -91,8 +93,10 @@ export async function forcedStates(page, selector, observe, onPhase = () => {}) 
     return found.length;
   }, selector);
   const states = [];
-  const checks = { elements: Math.min(count, LIMIT), hover: 0, focus: 0, focusVisible: 0, active: 0, mirrored, unreadable, unmirrored: failed.length, unmirroredRules: failed.slice(0, 5) };
-  for (let index = 0; index < checks.elements; index++) {
+  const checks = { elements: 0, hover: 0, focus: 0, focusVisible: 0, active: 0, mirrored, unreadable, unmirrored: failed.length, unmirroredRules: failed.slice(0, 5) };
+  for (let index = 0; index < Math.min(count, LIMIT); index++) {
+    if (!unrendered && !(await page.evaluate(isRendered, index))) continue;
+    checks.elements += 1;
     for (const name of STATES) {
       onPhase(`forcedStates element ${index} ${name}`);
       await page.evaluate(APPLY, { selector, index, name, on: true });

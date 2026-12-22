@@ -527,6 +527,54 @@ fn a_width_from_the_stylesheet_limits_the_encoding() {
 }
 
 #[test]
+fn a_relative_max_width_only_shrinks_an_image_and_keeps_its_declared_width_as_the_limit() {
+    let site = Scratch::new();
+    site.write(
+        "style.css",
+        ".img-fluid { max-width: 100%; height: auto; }\n",
+    );
+    site.write("figure.png", noisy_png());
+    site.write(
+        "index.html",
+        page(
+            r#"<link rel="stylesheet" href="style.css">"#,
+            r#"<img src="figure.png" class="img-fluid" width="96">"#,
+        ),
+    );
+    let (out, _) = run_lossy(&site);
+    assert_eq!(dimensions(&out.bytes("figure.webp")), (96, 48));
+}
+
+#[test]
+fn a_width_rule_for_a_context_the_page_lacks_does_not_apply_to_its_images() {
+    let site = Scratch::new();
+    site.write(
+        "style.css",
+        ".listing td img { width: 100%; }\n.note::after { content: \"\"; width: 1em; }\n[data-wide=true] { width: auto; }\n",
+    );
+    site.write("figure.png", noisy_png());
+    site.write("other.png", noisy_png());
+    let head = r#"<link rel="stylesheet" href="style.css">"#;
+    site.write(
+        "index.html",
+        page(
+            head,
+            r#"<p class="note"><img src="figure.png" width="96"></p>"#,
+        ),
+    );
+    site.write(
+        "listing.html",
+        page(
+            head,
+            r#"<table class="listing"><tr><td><img src="other.png" width="96"></td></tr></table>"#,
+        ),
+    );
+    let (out, _) = run_lossy(&site);
+    assert_eq!(dimensions(&out.bytes("figure.webp")), (96, 48));
+    assert!(out.exists("other.png"));
+}
+
+#[test]
 fn an_image_with_an_unknown_size_stays_lossless() {
     let site = Scratch::new();
     site.write("figure.png", noisy_png());

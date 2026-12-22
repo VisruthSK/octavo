@@ -88,6 +88,17 @@ When the runner disagrees with an expectation, the expectation stays and the dis
 
 `fonts.json` pins two open fonts from Google Fonts by URL and SHA-256: Fira Sans (static, hinted) and Inter (variable). `node corpus/build.mjs` downloads them into `.cache/fonts/` and verifies the hash. The fixtures in `docs/features.mjs` embed them to exercise tabular and old-style numbers, stylistic sets, small caps, fractions, superscripts and kerning. Both fonts are licensed under the SIL Open Font License, are used only as test input and are never committed.
 
+## Sites
+
+`sites.json` lists the Quarto websites and books that site mode (`octavo <directory>`) is tested on. `basic` is a fixture in this repository. The others are Quarto's own projects, downloaded at a pinned commit and checksum: examples, its development blog, and test projects from the Quarto CLI. Pages with R or Python output come from sites that commit their `_freeze` results, so no R, Python or Julia is needed to render them.
+
+```sh
+node verify/sites.mjs            # every site
+node verify/sites.mjs blog book  # some of them
+```
+
+It renders each site, optimizes it with and without `--lossy-images`, compares every page, and types the listed searches into both copies. A search must return the same results and the same pixels, which covers text that a page shows only through `search.json`. CI runs it in Chromium, Firefox and WebKit.
+
 ## Quarto's test documents
 
 `sources.json` pins a Quarto release by URL and SHA-256. `selection.json` lists every document in it that renders to self-contained HTML without R, Python or Julia and without project files, with its format (`html`, `slides` or `dashboard`) and tier. Because the list is committed, every run renders the same documents, and a document that fails to render is an error.

@@ -50,6 +50,18 @@ test("each state applies its own rule to the target", async () => {
   });
 });
 
+test("elements that are not rendered can be left out", async () => {
+  const url = page("unrendered", "a:hover{color:rgb(2,2,2)}", '<div style="display:none"><a href="#x">x</a></div><a href="#y">y</a>');
+  await run(url, async (tab) => {
+    const all = await forcedStates(tab, selector, observe);
+    const rendered = await forcedStates(tab, selector, observe, undefined, { unrendered: false });
+    assert.ok(stateOf(all.states, ":hover on interactive #0"));
+    assert.equal(stateOf(rendered.states, ":hover on interactive #0"), undefined);
+    assert.match(stateOf(rendered.states, ":hover on interactive #1"), /2, 2, 2/);
+    assert.equal(rendered.checks.hover, 1);
+  });
+});
+
 test("hover and active reach descendants of the hovered ancestor chain", async () => {
   const url = page("chain", "a{color:rgb(1,1,1)}.card:hover a{color:rgb(9,9,9)}", '<div class="card"><a href="#x">x</a></div>');
   await run(url, async (tab) => {
