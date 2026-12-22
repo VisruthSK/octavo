@@ -151,8 +151,8 @@ jobs:
         run: |
           others=$(ls *.test.mjs | grep -v -e '^verifier\.' -e '^adversary\.')
           status=0
-          node --test --test-shard=${{ matrix.shard }}/${{ matrix.total }} $others || status=1
-          node --test verifier.test.mjs adversary.test.mjs || status=1
+          node --test --test-force-exit --test-shard=${{ matrix.shard }}/${{ matrix.total }} $others || status=1
+          node --test --test-force-exit verifier.test.mjs adversary.test.mjs || status=1
           exit $status
 
   browser-result:

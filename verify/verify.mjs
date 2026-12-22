@@ -202,15 +202,17 @@ async function take(file, scenario, lossy, options) {
   }
 }
 
-async function confirmed(original, file, scenario, before, after, lossy, interact, sweep, isDeadlineReached, rootFor, linked, metrics, entryPath) {
+async function confirmed(original, file, scenario, before, after, lossy, interact, sweep, isDeadlineReached, rootFor, linked, metrics, entryPath, isDismissed) {
   const stats = { roundedPixels: 0 };
   const issues = compare(before, after, lossy, stats);
-  if (before.crashed || after.crashed || !issues.length || issues.some((issue) => issue.includes("capture timed out") || issue.includes("screenshot missing"))) {
+  if (before.crashed || after.crashed || issues.every(isDismissed) || issues.some((issue) => issue.includes("capture timed out") || issue.includes("screenshot missing"))) {
     return { issues, rounded: stats.roundedPixels };
   }
   const kept = await slots.using(async () => {
+    const seen = (left, right) => new Set(compare(left, right, lossy).map(signature));
     const pairs = [{ before, after }];
-    for (let round = 0; round < RECAPTURES; round++) {
+    let unexplained = issues;
+    for (let round = 0; round < RECAPTURES && unexplained.length; round++) {
       if (isDeadlineReached()) return [...issues, "verification deadline reached during document comparison"];
       metrics.recaptures += 1;
       const patient = round > 0;
@@ -219,21 +221,16 @@ async function confirmed(original, file, scenario, before, after, lossy, interac
         take(file, scenario, lossy, { interact, patient, root: rootFor?.(file), linked, entryPath, onPhase: metrics.phase("confirmation optimized") }).catch(crashed),
       ]);
       if (again.crashed || optimizedAgain.crashed) return compare(again, optimizedAgain, lossy);
-      pairs.push({ before: view(again, sweep), after: view(optimizedAgain, sweep) });
-      if (!compare(view(again, sweep), view(optimizedAgain, sweep), lossy).length) break;
+      const latest = { before: view(again, sweep), after: view(optimizedAgain, sweep) };
+      const reproduced = seen(latest.before, latest.after);
+      const noise = pairs.flatMap((pair) => [seen(pair.before, latest.before), seen(pair.after, latest.after)]);
+      unexplained = unexplained.filter((issue) => {
+        const key = signature(issue);
+        return reproduced.has(key) && noise.every((set) => !set.has(key));
+      });
+      pairs.push(latest);
     }
-    const seen = (left, right) => new Set(compare(left, right, lossy).map(signature));
-    const across = pairs.map((pair) => seen(pair.before, pair.after));
-    const within = [];
-    for (const side of ["before", "after"]) {
-      for (let i = 0; i < pairs.length; i++) {
-        for (let j = i + 1; j < pairs.length; j++) within.push(seen(pairs[i][side], pairs[j][side]));
-      }
-    }
-    return issues.filter((issue) => {
-      const key = signature(issue);
-      return across.every((set) => set.has(key)) && within.every((set) => !set.has(key));
-    });
+    return unexplained;
   }, pages, (ms) => { metrics.confirmationWait += ms; });
   return { issues: kept, rounded: stats.roundedPixels };
 }
@@ -253,7 +250,7 @@ const unionOf = (plans) => {
 
 const orderOf = (plans) => unionOf(plans).map((scenario) => scenario.name);
 
-export async function verifyLevels(original, entries, { lossy = false, deadlineReached = () => false, roots, linked = false, captureCache = false } = {}) {
+export async function verifyLevels(original, entries, { lossy = false, deadlineReached = () => false, roots, linked = false, captureCache = false, dismissed = () => false } = {}) {
   const rootFor = (file) => (roots ? (file === original ? roots.original : roots.optimized) : undefined);
   const entryPath = roots ? relative(roots.original, original) : undefined;
   const plans = entries.map((entry) => ({ ...entry, set: scenariosFor(entry.level).filter(({ name }) => !entry.only || entry.only.includes(name)) }));
@@ -430,6 +427,7 @@ export async function verifyLevels(original, entries, { lossy = false, deadlineR
               linked,
               metrics,
               entryPath,
+              (issue) => dismissed(plan.level, scenario.name, issue),
             );
             timing.compare += elapsed(startedCompare);
             reports[planIndex.get(plan)].push({

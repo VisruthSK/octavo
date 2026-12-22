@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { EventEmitter, once } from "node:events";
 import { createServer } from "node:http";
 import { PNG } from "pngjs";
 import { launch } from "./engines/index.mjs";
@@ -86,24 +87,26 @@ test("the settle treats a bare pending network object as not quiet", async () =>
 });
 
 test("settle waits for a new request to the same URL as an open long-lived request", async () => {
+  const browser = await launch();
   const responses = [];
+  const streams = new EventEmitter();
   const server = createServer((request, response) => {
     if (request.url !== "/stream") return response.end("<!doctype html><body>test</body>");
     responses.push(response);
+    streams.emit("opened");
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const browser = await launch();
+  const openStream = (page) => Promise.all([once(streams, "opened"), page.evaluate(() => { fetch("/stream"); })]);
   try {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
     const context = await browser.newContext();
     await context.addInitScript(trackTimers);
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     const network = trackNetwork(page);
-    await page.evaluate(() => { fetch("/stream"); });
-    while (responses.length < 1) await new Promise((resolve) => setTimeout(resolve, 10));
+    await openStream(page);
     const longLived = new Set(network.openRequests);
-    await page.evaluate(() => { fetch("/stream"); });
-    while (responses.length < 2) await new Promise((resolve) => setTimeout(resolve, 10));
+    await openStream(page);
     let settled = false;
     const result = settle(page, { network, longLived, quiet: 100, limit: 3000 }).then((value) => { settled = true; return value; });
     await new Promise((resolve) => setTimeout(resolve, 350));
@@ -255,6 +258,35 @@ setTimeout(() => {
     assert.ok(duration >= 300, `duration ${duration}ms < 300ms`);
     const ready = await page.evaluate(() => document.querySelector(".reveal").getAttribute("data-ready"));
     assert.equal(ready, "true");
+  } finally {
+    await browser.close();
+  }
+});
+
+const deckWithCursorTimer = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>t</title></head><body>
+<div class="reveal"><div class="slides"><section>One</section></div></div>
+<script>
+const config = { hideCursorTime: 200 };
+const deck = document.querySelector(".reveal");
+let timer;
+window.Reveal = { isReady: () => true, getConfig: () => config, getIndices: () => ({ h: 0, v: 0 }) };
+document.addEventListener("mousemove", () => {
+  deck.style.cursor = "";
+  clearTimeout(timer);
+  timer = setTimeout(() => { deck.style.cursor = "none"; }, config.hideCursorTime);
+});
+document.dispatchEvent(new MouseEvent("mousemove"));
+</script></body></html>`;
+
+test("a Reveal deck hides its cursor at the hover step and never before it", async () => {
+  const deck = join(directory, "cursor.html");
+  writeFileSync(deck, deckWithCursorTimer);
+  const browser = await launch();
+  try {
+    const { states } = await capture(browser, deck, scenariosFor("serve").find(({ name }) => name === "tablet"), false);
+    const hidden = states.filter(({ dom }) => dom?.includes("cursor: none")).map(({ label }) => label);
+    assert.equal(hidden[0], "interaction 3");
+    assert.ok(!hidden.includes("load"));
   } finally {
     await browser.close();
   }

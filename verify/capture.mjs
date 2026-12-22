@@ -590,7 +590,7 @@ export async function settle(page, { quiet = QUIET, limit = LIMIT, network, long
       await page.waitForTimeout(Math.max(1, Math.min(remaining, deadline - Date.now())));
       continue;
     }
-    await frames(page);
+    if (enabled) await frames(page);
     const settled = await page.evaluate(() => globalThis[Symbol.for("octavo.quiet")]?.changed ?? Date.now()).catch(() => 0);
     if (!isNetworkQuiet()) continue;
     if (Date.now() - settled >= quiet) return true;
@@ -615,6 +615,18 @@ const INTERACTIVE_CONTENT =
 const HOVER = 3;
 const NAVIGATION = 4;
 const ALWAYS_OBSERVED = new Set([HOVER]);
+
+const NEVER_HIDE_CURSOR_MS = 2 ** 31 - 1;
+
+export const setRevealCursorDelay = (page, delay) =>
+  page.evaluate((delay) => {
+    const config = window.Reveal?.getConfig?.();
+    if (!config) return;
+    config.hideCursorTime = delay;
+    document.dispatchEvent(new MouseEvent("mousemove"));
+    const deck = document.querySelector(".reveal");
+    if (deck?.getAttribute("style") === "") deck.removeAttribute("style");
+  }, delay);
 
 async function digestOf(page, linked = false) {
   const text = await page.evaluate((linked) => {
@@ -900,8 +912,6 @@ export async function capture(
       throw new Error(`navigation failed: ${JSON.stringify({ url: page.url(), error: error.message })}`);
     });
     setPhase("document body ready");
-    let waitError;
-    await page.waitForFunction(() => Boolean(document.body), null, { timeout: LIMIT * pace }).catch((error) => { waitError = error.message; });
     let body;
     let evaluateError;
     try {
@@ -919,20 +929,20 @@ export async function capture(
       } catch (error) {
         documentState = { error: error.message };
       }
-      throw new Error(`document body did not appear after page load: ${JSON.stringify({ waitError, evaluateError, url: page.url(), document: documentState, response: response ? { url: response.url(), status: response.status() } : null })}`);
+      throw new Error(`document body did not appear after page load: ${JSON.stringify({ evaluateError, url: page.url(), document: documentState, response: response ? { url: response.url(), status: response.status() } : null })}`);
     }
     if (scenario.media) await page.emulateMedia({ media: scenario.media });
     if (scripted && !scenario.motion) await page.addStyleTag({ content: NO_MOTION });
     setPhase("fonts ready");
     if (scripted) await page.evaluate(() => document.fonts.ready);
-    else await page.waitForFunction(() => document.fonts.status === "loaded", null, { timeout: 3000 }).catch(() => {});
     await page.evaluate(() => window.scrollTo({ left: 0, top: 0, behavior: "instant" })).catch(() => {});
-    await frames(page);
+    if (scripted) await frames(page);
     await wait("initial page");
     for (const request of openRequests) knownLongLived.add(request);
+    if (scripted) await setRevealCursorDelay(page, NEVER_HIDE_CURSOR_MS);
 
     let previousDigest = await digestOf(page, linked);
-    for (let attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; scripted && attempt < 5; attempt++) {
       await page.waitForTimeout(50);
       await frames(page);
       const currentDigest = await digestOf(page, linked);
@@ -1030,13 +1040,10 @@ export async function capture(
           return index ? `${index.h}.${index.v}` : "none";
         }).catch(() => "unknown");
         setPhase(`interaction sweep step ${index} slide ${slideNumber}`);
+        if (slideDeck && index === HOVER) await setRevealCursorDelay(page, 0);
         const acted = await interact(page).catch((error) => errors.push(`interaction ${index}: ${error.message}`));
-        const cursorDelay = slideDeck && index === HOVER
-          ? await page.evaluate(() => window.Reveal?.getConfig?.().hideCursorTime ?? 0).catch(() => 0)
-          : 0;
-        const quiet = slideDeck ? (index === NAVIGATION ? 1200 : Math.max(400, cursorDelay + QUIET)) : QUIET;
-        const limit = slideDeck && index === HOVER ? Math.max(LIMIT, cursorDelay + quiet + 500) : LIMIT;
-        await wait(`interaction sweep step ${index} slide ${slideNumber}`, { quiet, limit });
+        const quiet = slideDeck ? (index === NAVIGATION ? 1200 : 400) : QUIET;
+        await wait(`interaction sweep step ${index} slide ${slideNumber}`, { quiet });
         const digest = await digestOf(page, linked);
         if (digest === previous && (!ALWAYS_OBSERVED.has(index) || acted === false)) {
           states.push({ label: `interaction ${index}`, digest, unchanged: true });
