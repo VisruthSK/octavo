@@ -395,7 +395,9 @@ jobs:
           cache-dependency-path: verify/package-lock.json
       - run: npm ci
         working-directory: verify
-      - run: node --test --test-force-exit verifier.test.mjs capture-cache.test.mjs observe.test.mjs
+      - run: |
+          node --test --test-force-exit capture-cache.test.mjs observe.test.mjs
+          bash lanes.sh verifier.test.mjs
         working-directory: verify
 
   linked:

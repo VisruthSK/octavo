@@ -179,7 +179,7 @@ jobs:
           split=$(grep -l '/shard.mjs' *.test.mjs engines/*.test.mjs)
           status=0
           node --test --test-force-exit --test-shard=${{ matrix.shard }}/${{ matrix.total }} $whole || status=1
-          node --test --test-force-exit $split || status=1
+          bash lanes.sh $split || status=1
           exit $status
 
   browser-result:
