@@ -73,6 +73,14 @@ pub(crate) fn stage(doc: &Doc, markup: &Words) -> Vec<Edit> {
         .filter(|t| t.element == Element::Script)
         .filter_map(|t| doc.script_text(t).map(|text| (t, text)))
         .collect();
+    dead_libraries(&scripts, markup, |_| false)
+}
+
+pub(crate) fn dead_libraries(
+    scripts: &[(&Tag, Cow<str>)],
+    markup: &Words,
+    named_elsewhere: impl Fn(Library) -> bool,
+) -> Vec<Edit> {
     let mut dead: Vec<(&Bundled, &Tag)> = Vec::new();
     for lib in &LIBRARIES {
         let alive =
@@ -96,7 +104,7 @@ pub(crate) fn stage(doc: &Doc, markup: &Words) -> Vec<Edit> {
                 && !is_runtime(other)
                 && text.contains(lib.global.name())
         });
-        if !wanted && !referenced {
+        if !wanted && !referenced && !named_elsewhere(lib.global) {
             dead.push((lib, tag));
         }
     }

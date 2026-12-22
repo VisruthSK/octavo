@@ -36,6 +36,7 @@ mod html;
 mod images;
 mod js;
 mod pack;
+mod pages;
 mod quarto;
 mod site;
 mod words;

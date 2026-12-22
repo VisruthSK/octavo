@@ -5,6 +5,7 @@ use crate::{
     fonts,
     html::{AttrName, Element},
     images, js,
+    pages::{self, Page, Site},
     words::Words,
 };
 use percent_encoding::percent_decode_str;
@@ -408,6 +409,7 @@ pub fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteE
         }
     }
 
+    let mut renames: BTreeMap<String, (String, String)> = BTreeMap::new();
     if let Some(encoding) = options.images
         && keys
             .iter()
@@ -462,7 +464,7 @@ pub fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteE
                 Some((key.clone(), target.clone(), bytes.len() as u64, encoded))
             })
             .collect();
-        let renames: BTreeMap<String, (String, String)> = converted
+        renames = converted
             .iter()
             .map(|(key, target, _, _)| {
                 let extension = target.rsplit_once('.').map_or(ext, |(_, part)| part);
@@ -479,64 +481,51 @@ pub fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteE
             added.insert(target, encoded);
             dropped.insert(key);
         }
-        let rewritten: Vec<(usize, String, String)> = pages
+    }
+
+    let loaded: BTreeSet<String> = scripts.keys().cloned().collect();
+    let optimized = pages::optimize(
+        pages
             .par_iter()
-            .enumerate()
-            .filter_map(|(at, (page_key, text))| {
-                if !page_uses[at]
-                    .iter()
-                    .any(|image| renames.contains_key(&image.key))
-                {
-                    return None;
-                }
-                let doc = Doc::new(text);
-                let mut edits = Vec::new();
-                for tag in doc.tags() {
-                    if tag.element != Element::Img || tag.in_svg {
-                        continue;
-                    }
-                    let touches = tag.attrs.iter().any(|attr| {
-                        matches!(attr.name, AttrName::Src | AttrName::DataSrc)
-                            && resolve(page_key, &attr.value, &keys)
-                                .is_some_and(|key| renames.contains_key(&key))
-                    });
-                    if !touches {
-                        continue;
-                    }
-                    let open = tag.open_tag(|name, value| {
-                        if !matches!(name, AttrName::Src | AttrName::DataSrc) {
-                            return Some(value.to_string());
-                        }
-                        let extension = resolve(page_key, value, &keys)
-                            .and_then(|key| renames.get(&key))?
-                            .1
-                            .clone();
-                        Some(renamed_value(value, &extension))
-                    });
-                    edits.push(Edit {
-                        span: tag.span.clone(),
-                        text: open,
-                        transform: Transform::ReencodedImage,
-                        rule: Rule::from(Transform::ReencodedImage),
-                        target: Target::Resource(tag.label().to_string()),
-                    });
-                }
-                if edits.is_empty() {
-                    return None;
-                }
-                let applied = Edits::new(edits).apply(text);
-                Some((at, page_key.clone(), applied))
+            .map(|(key, text)| Page {
+                key,
+                text,
+                renames: renamed_images(key, text, &keys, &renames),
             })
-            .collect();
-        for (at, page_key, applied) in rewritten {
+            .collect(),
+        &Site {
+            keys: &keys,
+            scripts: &script_texts,
+            loaded: &loaded,
+            words: &words,
+            options,
+            licenses,
+        },
+    );
+    for (key, text) in &pages {
+        if let Some(better) = optimized.texts.get(key) {
             report.changes.push(SiteChange {
-                path: PathBuf::from(&page_key),
+                path: PathBuf::from(key),
                 kind: SiteKind::Page,
-                before: pages[at].1.len() as u64,
-                after: applied.len() as u64,
+                before: text.len() as u64,
+                after: better.len() as u64,
             });
-            writes.insert(page_key, applied.into_bytes());
         }
+    }
+    writes.extend(
+        optimized
+            .texts
+            .into_iter()
+            .map(|(key, text)| (key, text.into_bytes())),
+    );
+    for (key, code) in optimized.shared {
+        report.changes.push(SiteChange {
+            path: PathBuf::from(&key),
+            kind: SiteKind::Script,
+            before: 0,
+            after: code.len() as u64,
+        });
+        added.insert(key, code.into_bytes());
     }
 
     let script_changes: Vec<(String, String)> = script_texts
@@ -727,6 +716,44 @@ fn page_facts(key: &str, text: &str, keys: &BTreeSet<String>) -> PageFacts {
         images,
         styles,
     }
+}
+
+fn renamed_images(
+    page: &str,
+    text: &str,
+    keys: &BTreeSet<String>,
+    renames: &BTreeMap<String, (String, String)>,
+) -> Vec<Edit> {
+    if renames.is_empty() {
+        return Vec::new();
+    }
+    let renamed = |value: &str| {
+        let (_, extension) = renames.get(&resolve(page, value, keys)?)?;
+        Some(renamed_value(value, extension))
+    };
+    Doc::new(text)
+        .tags()
+        .iter()
+        .filter(|tag| tag.element == Element::Img && !tag.in_svg)
+        .filter(|tag| {
+            tag.attrs.iter().any(|attr| {
+                matches!(attr.name, AttrName::Src | AttrName::DataSrc)
+                    && renamed(&attr.value).is_some()
+            })
+        })
+        .map(|tag| Edit {
+            span: tag.span.clone(),
+            text: tag.open_tag(|name, value| {
+                matches!(name, AttrName::Src | AttrName::DataSrc)
+                    .then(|| renamed(value))
+                    .flatten()
+                    .or_else(|| Some(value.to_string()))
+            }),
+            transform: Transform::ReencodedImage,
+            rule: Rule::from(Transform::ReencodedImage),
+            target: Target::Resource(tag.label().to_string()),
+        })
+        .collect()
 }
 
 fn optimize_stylesheet(
@@ -1026,7 +1053,7 @@ fn renamed_value(reference: &str, extension: &str) -> String {
     format!("{stem}.{extension}{suffix}")
 }
 
-fn resolve(page: &str, reference: &str, keys: &BTreeSet<String>) -> Option<String> {
+pub(crate) fn resolve(page: &str, reference: &str, keys: &BTreeSet<String>) -> Option<String> {
     let reference = reference.trim();
     let end = reference.find(['?', '#']).unwrap_or(reference.len());
     let path = &reference[..end];

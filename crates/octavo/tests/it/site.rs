@@ -979,3 +979,97 @@ fn a_symlink_that_points_inside_the_input_is_copied_as_a_file() {
             .is_file()
     );
 }
+
+fn shared_code() -> String {
+    let lines: String = (0..60)
+        .map(|at| format!("  window.values.push(\"value number {at}\");\n"))
+        .collect();
+    format!("window.values = [];\n{lines}")
+}
+
+fn shared_files(site: &Scratch) -> Vec<String> {
+    tree(site.path())
+        .into_iter()
+        .map(|(path, _)| path.replace('\\', "/"))
+        .filter(|path| path.starts_with("site_libs/octavo/"))
+        .collect()
+}
+
+#[test]
+fn a_script_that_several_pages_repeat_moves_into_one_shared_file() {
+    let site = Scratch::new();
+    site.write("site_libs/a.js", "window.a = 1;");
+    let body = format!("<p>x</p><script id=\"after\">{}</script>", shared_code());
+    site.write(
+        "index.html",
+        page(r#"<script src="site_libs/a.js"></script>"#, &body),
+    );
+    site.write(
+        "posts/one/index.html",
+        page(r#"<script src="../../site_libs/a.js"></script>"#, &body),
+    );
+    site.write(
+        "404.html",
+        page(r#"<script src="/site_libs/a.js"></script>"#, &body),
+    );
+    let (out, _) = run(&site);
+    let shared = shared_files(&out);
+    let [file] = shared.as_slice() else {
+        panic!("{shared:?}")
+    };
+    assert!(out.read(file).contains("value number 59"));
+    for (path, prefix) in [
+        ("index.html", ""),
+        ("posts/one/index.html", "../../"),
+        ("404.html", "/"),
+    ] {
+        let text = out.read(path);
+        assert!(!text.contains("value number"), "{path}");
+        assert!(
+            text.contains(&format!(
+                r#"<script id="after" src="{prefix}{file}"></script>"#
+            )),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_script_that_one_page_uses_stays_in_the_page_minified() {
+    let site = Scratch::new();
+    site.write("site_libs/a.js", "window.a = 1;");
+    let head = r#"<script src="site_libs/a.js"></script>"#;
+    let source = page(head, &format!("<script>{}</script>", shared_code()));
+    site.write("index.html", &source);
+    site.write("other.html", page(head, "<p>x</p>"));
+    let (out, _) = run(&site);
+    assert!(shared_files(&out).is_empty());
+    let text = out.read("index.html");
+    assert!(text.contains("value number 59"));
+    assert!(text.len() < source.len());
+}
+
+#[test]
+fn a_page_without_notes_stops_loading_tippy_and_a_page_with_notes_keeps_it() {
+    let site = Scratch::new();
+    let library = format!(
+        "!function(t,e){{t.tippy=e(require(\"@popperjs/core\"))}}(this,function(){{{}}});",
+        "window.filler=1;".repeat(200)
+    );
+    site.write("site_libs/tippy.js", library);
+    let head = r#"<script src="site_libs/tippy.js"></script>"#;
+    let runtime = r#"<script id="quarto-html-after-body">window.tippy(".x", {});</script>"#;
+    site.write("plain.html", page(head, &format!("<p>x</p>{runtime}")));
+    site.write(
+        "notes.html",
+        page(
+            head,
+            &format!(r##"<a role="doc-noteref" href="#fn1">1</a>{runtime}"##),
+        ),
+    );
+    let (out, _) = run(&site);
+    assert!(!out.read("plain.html").contains("site_libs/tippy.js"));
+    assert!(out.read("plain.html").contains("window.tippy=n"));
+    assert!(out.read("notes.html").contains("site_libs/tippy.js"));
+    assert!(out.exists("site_libs/tippy.js"));
+}
