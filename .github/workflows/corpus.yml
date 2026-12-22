@@ -77,10 +77,15 @@ jobs:
       engine_shards: ${{ steps.plan.outputs.engine_shards }}
       engine_count: ${{ steps.plan.outputs.engine_count }}
       selected_count: ${{ steps.plan.outputs.selected_count }}
+      playwright: ${{ steps.playwright.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - id: playwright
+        run: |
+          version=$(jq -er '.dependencies["playwright-core"]' verify/package.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -182,7 +187,7 @@ jobs:
     if: needs.plan.outputs.tier != 'select'
     runs-on: ubuntu-24.04
     container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      image: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright }}-noble
       options: --init --ipc=host
     timeout-minutes: ${{ needs.plan.outputs.tier == 'subset' && 75 || 345 }}
     strategy:
@@ -280,7 +285,7 @@ jobs:
     if: needs.plan.outputs.tier != 'select' && (github.event_name != 'workflow_dispatch' || (inputs.filter == '.' && inputs.engine_browser == 'all' && inputs.engine_shard == 'all'))
     runs-on: ubuntu-24.04
     container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      image: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright }}-noble
       options: --init --ipc=host
     timeout-minutes: 45
     strategy:
@@ -327,7 +332,7 @@ jobs:
     if: needs.plan.outputs.tier != 'select' && (!inputs.engine_browser || inputs.engine_browser == 'all') && (!inputs.engine_shard || inputs.engine_shard == 'all')
     runs-on: ubuntu-24.04
     container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      image: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright }}-noble
       options: --init --ipc=host
     timeout-minutes: ${{ needs.plan.outputs.tier == 'subset' && 45 || 300 }}
     strategy:
@@ -388,7 +393,7 @@ jobs:
     if: needs.plan.outputs.tier != 'select' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      image: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright }}-noble
       options: --init --ipc=host
     timeout-minutes: 30
     env:

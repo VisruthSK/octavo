@@ -98,10 +98,16 @@ jobs:
     name: Browser test binary
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      playwright: ${{ steps.playwright.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - id: playwright
+        run: |
+          version=$(jq -er '.dependencies["playwright-core"]' verify/package.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -123,7 +129,7 @@ jobs:
         total: [6]
     runs-on: ubuntu-24.04
     container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      image: mcr.microsoft.com/playwright:v${{ needs.binary.outputs.playwright }}-noble
       options: --init --ipc=host
     env:
       HOME: /root
