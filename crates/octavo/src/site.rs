@@ -796,7 +796,7 @@ fn renamed_images(
                     .or_else(|| Some(value.to_string()))
             }),
             transform: Transform::ReencodedImage,
-            target: tag.label().to_string(),
+            target: tag.label().into(),
         })
         .collect()
 }
@@ -823,7 +823,7 @@ fn versioned_stylesheets(
                     .replace('"', "&quot;")
                     .replace('\'', "&#39;"),
                 transform: Transform::PrunedStylesheet,
-                target: key,
+                target: key.into(),
             })
         })
         .collect()
