@@ -35,6 +35,17 @@ The first command checks the pinned list, hardness ordering, quotas, determinism
 
 The `engines` job repeats the browser comparison in Chromium, Firefox and WebKit over the whole tier, split across the same shards as the other jobs, with `OCTAVO_BROWSER` set to the engine. Every engine runs the same scenarios and the same checks, and failures are prefixed with the engine name.
 
+## Size baseline
+
+`sizes.json` records the output size of every document at every level. `verify/corpus.mjs` fails when an output is more than 0.5% larger than its baseline, or when a document has none, and its report lists the change per category. The limit is about ten times the variation between two runs, which comes from ids that Quarto generates on each render.
+
+The baseline never moves on its own. When a change in size is intended, download the reports of a full run, record them and commit `sizes.json` by itself:
+
+```sh
+gh run download <run> --pattern "engines-report-chromium-*" --dir out/reports
+node corpus/sizes.mjs out/reports
+```
+
 ## Hand-written fixtures
 
 ```
