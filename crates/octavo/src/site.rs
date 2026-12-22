@@ -5,6 +5,7 @@ use crate::{
     exact, fonts,
     html::{AttrName, Element},
     images, js,
+    notices::{NOTICES_FILE, Notices},
     pages::{self, Page, Site},
     versions::{version, versioned},
     words::Words,
@@ -20,6 +21,7 @@ use std::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SiteKind {
+    Licenses,
     Stylesheet,
     Script,
     Font,
@@ -225,7 +227,11 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
         .sum();
 
     let is_exact = options.mode == Mode::Exact;
-    let licenses = options.licenses();
+    let shared_options = Options {
+        strip_licenses: true,
+        ..options.clone()
+    };
+    let mut notices = Notices::default();
     let tuning = options.tuning;
     let keys: BTreeSet<String> = sources.keys().cloned().collect();
     let read_text = |key: &str| fs::read_to_string(&sources[key]);
@@ -310,9 +316,9 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
         .par_iter()
         .map(|(key, text)| {
             let better = if is_exact {
-                exact::stylesheet_file(text, options)
+                exact::stylesheet_file(text, &shared_options)
             } else {
-                optimize_stylesheet(text, &words, options, licenses)
+                optimize_stylesheet(text, &words, &shared_options)
             }
             .filter(|better| better.len() < text.len());
             (key.clone(), better.unwrap_or_else(|| text.clone()))
@@ -342,19 +348,29 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
             }
         }
     }
-    let converted: BTreeMap<String, Vec<u8>> = font_sources
+    let with_notices: Vec<(String, Vec<u8>, Option<String>)> = font_sources
         .par_iter()
         .filter_map(|key| {
             let bytes = fs::read(&sources[key]).ok()?;
-            let woff2 = match &subset {
+            let (woff2, notice) = match &subset {
                 Some(chars) => fonts::woff2_file_subsets(&bytes, chars, tuning),
-                None if is_exact => exact::font_file(&bytes, options),
-                None => fonts::woff2_file(&bytes, options.cache_directory.as_deref(), tuning),
+                None if is_exact => exact::font_file(&bytes, options).map(|woff2| (woff2, None)),
+                None => fonts::woff2_file(&bytes, options.cache_directory.as_deref(), tuning)
+                    .map(|woff2| (woff2, None)),
             }?;
             let target = woff2_name(key);
-            (woff2.len() < bytes.len() && !keys.contains(&target)).then_some((key.clone(), woff2))
+            (woff2.len() < bytes.len() && !keys.contains(&target)).then_some((
+                key.clone(),
+                woff2,
+                notice,
+            ))
         })
         .collect();
+    let mut converted: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    for (key, woff2, notice) in with_notices {
+        notices.add(&woff2_name(&key), notice);
+        converted.insert(key, woff2);
+    }
 
     let mut writes: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     let font_versions: BTreeMap<String, String> = converted
@@ -372,6 +388,9 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
         .collect();
     for (key, final_text) in &finished.done {
         let original = &sheet_texts[key];
+        if optimized_sheets[key] != *original {
+            notices.add(key, css::legal_comments(original));
+        }
         if final_text != original {
             report.changes.push(SiteChange {
                 path: PathBuf::from(key),
@@ -492,7 +511,7 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
             loaded: &loaded,
             words: &words,
             options,
-            licenses,
+            licenses: options.licenses(),
         },
     );
     for (key, text) in &pages {
@@ -530,14 +549,18 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
                 return None;
             }
             if is_exact {
-                (!js::looks_minified(text)).then(|| exact::script_file(text, options))?
+                (!js::looks_minified(text)).then(|| exact::script_file(text, &shared_options))?
             } else {
-                js::minify_file(text, module, licenses)
+                js::minify_file(text, module, Licenses::Strip)
             }
             .map(|better| (key.clone(), better))
         })
         .collect();
     for (key, better) in script_changes {
+        notices.add(
+            &key,
+            js::legal_comments(&script_texts[&key], scripts[&key].0),
+        );
         report.changes.push(SiteChange {
             path: PathBuf::from(&key),
             kind: SiteKind::Script,
@@ -568,6 +591,26 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
             after: smaller.len() as u64,
         });
         writes.insert(key, smaller);
+    }
+
+    if !options.strip_licenses {
+        let existing = sources
+            .get(NOTICES_FILE)
+            .and_then(|path| fs::read_to_string(path).ok());
+        if let Some(text) = notices.render(existing.as_deref()) {
+            report.changes.push(SiteChange {
+                path: PathBuf::from(NOTICES_FILE),
+                kind: SiteKind::Licenses,
+                before: existing.as_ref().map_or(0, |text| text.len() as u64),
+                after: text.len() as u64,
+            });
+            let destination = if existing.is_some() {
+                &mut writes
+            } else {
+                &mut added
+            };
+            destination.insert(NOTICES_FILE.to_string(), text.into_bytes());
+        }
     }
 
     let mut files: Vec<SiteFile> = Vec::with_capacity(sources.len() + added.len());
@@ -823,12 +866,7 @@ impl Sheets {
     }
 }
 
-fn optimize_stylesheet(
-    css_text: &str,
-    words: &Words,
-    options: &Options,
-    licenses: Licenses,
-) -> Option<String> {
+fn optimize_stylesheet(css_text: &str, words: &Words, options: &Options) -> Option<String> {
     if css_text.to_ascii_lowercase().contains("</style") {
         return None;
     }
@@ -838,7 +876,7 @@ fn optimize_stylesheet(
         &doc,
         words,
         false,
-        licenses,
+        options.licenses(),
         options.cache_directory.as_deref(),
         options.tuning,
     );

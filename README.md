@@ -207,6 +207,8 @@ Text fonts are subsetted by default. Octavo cuts them to the characters the docu
 
 Bundled libraries carry license banners, and the MIT, BSD and Apache licenses require them to travel with copies. Octavo keeps them by default, which costs 400 bytes to 2 KB per document. Subsetting a font discards the copyright and license fields in its name table, so Octavo copies those fields (copyright line, license description, license URL) into a comment beside the font's `@font-face`, which the SIL Open Font License allows. `--strip-licenses` removes all of these notices for people who ship them another way.
 
+For a site, the notices of every shared file that Octavo changes move into one file, `site_libs/octavo/licenses.txt`, word for word. A notice that several files share is listed once, with the files it covers.
+
 ### Pages that link files
 
 A page does not need `embed-resources: true`. When it links files, Octavo reads them and embeds them before it optimizes, so the output is always one self-contained file. For each link it looks, in order:
