@@ -1,5 +1,5 @@
 use crate::ascii::starts_with_ignore_case;
-use std::ops::Range;
+use std::{borrow::Cow, ops::Range};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Element {
@@ -89,17 +89,17 @@ impl RawText {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum AttrName {
+pub(crate) enum AttrName<'a> {
     Src,
     DataSrc,
     Href,
     Rel,
     Type,
     Id,
-    Other(String),
+    Other(Cow<'a, str>),
 }
 
-impl AttrName {
+impl<'a> AttrName<'a> {
     pub(crate) fn as_str(&self) -> &str {
         match self {
             AttrName::Src => "src",
@@ -112,7 +112,7 @@ impl AttrName {
         }
     }
 
-    fn parse(written: &str) -> Self {
+    fn parse(written: &'a str) -> Self {
         if written.eq_ignore_ascii_case("src") {
             AttrName::Src
         } else if written.eq_ignore_ascii_case("data-src") {
@@ -125,16 +125,18 @@ impl AttrName {
             AttrName::Type
         } else if written.eq_ignore_ascii_case("id") {
             AttrName::Id
+        } else if written.bytes().any(|byte| byte.is_ascii_uppercase()) {
+            AttrName::Other(Cow::Owned(written.to_ascii_lowercase()))
         } else {
-            AttrName::Other(written.to_ascii_lowercase())
+            AttrName::Other(Cow::Borrowed(written))
         }
     }
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct Attribute {
-    pub(crate) name: AttrName,
-    pub(crate) value: String,
+pub(crate) struct Attribute<'a> {
+    pub(crate) name: AttrName<'a>,
+    pub(crate) value: &'a str,
     pub(crate) value_span: Option<Range<usize>>,
     pub(crate) span: Range<usize>,
 }
@@ -157,23 +159,23 @@ impl Rel<'_> {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct Tag {
+pub(crate) struct Tag<'a> {
     pub(crate) element: Element,
     pub(crate) span: Range<usize>,
-    pub(crate) attrs: Vec<Attribute>,
+    pub(crate) attrs: Vec<Attribute<'a>>,
     pub(crate) body: Option<Range<usize>>,
     pub(crate) in_svg: bool,
 }
 
-impl Tag {
-    pub(crate) fn attr(&self, name: AttrName) -> Option<&str> {
+impl<'a> Tag<'a> {
+    pub(crate) fn attr(&self, name: AttrName) -> Option<&'a str> {
         self.attrs
             .iter()
             .find(|attr| attr.name == name)
-            .map(|attr| attr.value.as_str())
+            .map(|attr| attr.value)
     }
 
-    pub(crate) fn rel(&self) -> Option<Rel<'_>> {
+    pub(crate) fn rel(&self) -> Option<Rel<'a>> {
         self.attr(AttrName::Rel).map(|value| {
             if value == "stylesheet" {
                 Rel::Stylesheet
@@ -196,7 +198,7 @@ impl Tag {
             .attrs
             .iter()
             .filter_map(|attr| {
-                rewrite(&attr.name, &attr.value).map(|value| {
+                rewrite(&attr.name, attr.value).map(|value| {
                     format!(
                         " {}=\"{}\"",
                         attr.name.as_str(),
@@ -210,38 +212,14 @@ impl Tag {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct Scan {
-    pub(crate) tags: Vec<Tag>,
+pub(crate) struct Scan<'a> {
+    pub(crate) tags: Vec<Tag<'a>>,
     pub(crate) found_html: bool,
 }
 
-#[derive(Clone, Debug)]
-pub(crate) struct Scanned {
-    html: String,
-    tags: Vec<Tag>,
-}
-
-impl Scanned {
-    pub(crate) fn new(html: String) -> Self {
-        let scan = scan(&html);
-        Scanned {
-            html,
-            tags: scan.tags,
-        }
-    }
-
-    pub(crate) fn html(&self) -> &str {
-        &self.html
-    }
-
-    pub(crate) fn tags(&self) -> &[Tag] {
-        &self.tags
-    }
-}
-
-struct Svg {
+struct Svg<'a> {
     start: usize,
-    attrs: Vec<Attribute>,
+    attrs: Vec<Attribute<'a>>,
     body_start: usize,
 }
 
@@ -258,7 +236,7 @@ fn bogus_comment(src: &str) -> bool {
     false
 }
 
-pub(crate) fn scan(src: &str) -> Scan {
+pub(crate) fn scan(src: &str) -> Scan<'_> {
     let mut tags = Vec::new();
     let mut found_html = false;
     let mut svg_depth = 0usize;
@@ -383,7 +361,11 @@ enum AttrCollection {
     Skip,
 }
 
-fn parse_attrs(src: &str, mut i: usize, collect: AttrCollection) -> (Vec<Attribute>, usize, bool) {
+fn parse_attrs(
+    src: &str,
+    mut i: usize,
+    collect: AttrCollection,
+) -> (Vec<Attribute<'_>>, usize, bool) {
     let b = src.as_bytes();
     let mut attrs = Vec::new();
     let mut self_closing = false;
@@ -435,7 +417,7 @@ fn parse_attrs(src: &str, mut i: usize, collect: AttrCollection) -> (Vec<Attribu
                 if collect == AttrCollection::Collect {
                     attrs.push(Attribute {
                         name: AttrName::parse(name),
-                        value: value.to_string(),
+                        value,
                         value_span,
                         span: start..i,
                     });

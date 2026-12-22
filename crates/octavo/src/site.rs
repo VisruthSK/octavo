@@ -690,7 +690,7 @@ fn page_facts(key: &str, text: &str, keys: &BTreeSet<String>) -> PageFacts {
                 .filter(|attr| matches!(attr.name, AttrName::Src | AttrName::DataSrc))
                 .filter_map(|attr| {
                     Some(ImgFact {
-                        key: resolve(key, &attr.value, keys),
+                        key: resolve(key, attr.value, keys),
                         classes: tag
                             .attr(AttrName::Other("class".into()))
                             .map(|value| {
@@ -747,7 +747,7 @@ fn renamed_images(
         .filter(|tag| {
             tag.attrs.iter().any(|attr| {
                 matches!(attr.name, AttrName::Src | AttrName::DataSrc)
-                    && renamed(&attr.value).is_some()
+                    && renamed(attr.value).is_some()
             })
         })
         .map(|tag| Edit {
@@ -778,8 +778,8 @@ fn versioned_stylesheets(
         .flat_map(|tag| &tag.attrs)
         .filter(|attr| attr.name == AttrName::Href)
         .filter_map(|attr| {
-            let key = resolve(page, &attr.value, keys)?;
-            let reference = versioned(&attr.value, versions.get(&key)?);
+            let key = resolve(page, attr.value, keys)?;
+            let reference = versioned(attr.value, versions.get(&key)?);
             Some(Edit {
                 span: attr.value_span.clone()?,
                 text: reference

@@ -8,12 +8,13 @@ use crate::{
     Options, Rule, Target, Transform, Warning, data,
     doc::{Doc, Edit},
     fonts,
-    html::{AttrName, Element},
-    images,
+    html::{AttrName, Element, Tag},
+    images::{self, MemoryBudget},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use cssparser::{ParseError, Parser, ParserInput, Token};
-use std::ops::Range;
+use rayon::prelude::*;
+use std::{borrow::Borrow, ops::Range};
 
 fn urls<'i>(
     parser: &mut Parser<'i, '_>,
@@ -355,7 +356,7 @@ fn stylesheet(
         cursor = range.end;
     }
     candidate.push_str(&source[cursor..]);
-    if adopt(source.to_string(), candidate, &oracle::Css).rejected() {
+    if prove(source, candidate, oracle::css).rejected() {
         warnings.push(Warning::OracleRejected {
             transform: Transform::MinifiedStylesheet,
             target,
@@ -378,6 +379,7 @@ struct ResourceContext<'a> {
     unhinted: bool,
     hint: Option<&'a (Range<usize>, String)>,
     image: bool,
+    webp: Option<&'a MemoryBudget>,
 }
 
 fn consider(
@@ -399,19 +401,14 @@ fn consider(
         && !value.contains('#')
         && let Some(decoded) = data::decode(value)
     {
-        let memory = (!options.keep_png).then(|| {
-            options
-                .image_memory
-                .unwrap_or(Options::DEFAULT_IMAGE_MEMORY)
-        });
         let mut best = None;
-        for (mime, candidate) in images::exact_candidates(&decoded.bytes, tuning, memory) {
+        for (mime, candidate) in images::exact_candidates(&decoded.bytes, tuning, context.webp) {
             let transform = if mime == data::Mime::ImageWebp {
                 Transform::ConvertedWebp
             } else {
                 Transform::RecompressedPng
             };
-            let proven = adopt(decoded.bytes.clone(), candidate, &oracle::Image);
+            let proven = prove(decoded.bytes.as_slice(), candidate, oracle::image);
             if proven.rejected() {
                 warnings.push(Warning::OracleRejected {
                     transform,
@@ -458,7 +455,7 @@ fn consider(
         && let Some(encoded) = fonts::exact_transcode(&decoded.bytes, tuning, cache)
         && encoded.len() < decoded.bytes.len()
     {
-        let proven = adopt(decoded.bytes, encoded, &oracle::Font);
+        let proven = prove(decoded.bytes.as_slice(), encoded, oracle::font);
         if proven.rejected() {
             warnings.push(Warning::OracleRejected {
                 transform: Transform::ReencodedFont,
@@ -504,7 +501,7 @@ fn consider(
         }
     }
     if let Some(candidate) = data::normalize_text(value) {
-        let proven = adopt(value.to_string(), candidate, &oracle::PercentData);
+        let proven = prove(value, candidate, oracle::percent_data);
         if proven.rejected() {
             warnings.push(Warning::OracleRejected {
                 transform: Transform::NormalizedDataUrl,
@@ -527,7 +524,7 @@ fn consider(
     if candidate.len() >= span.len() {
         return;
     }
-    let proven = adopt(value.to_string(), candidate, &oracle::Base64);
+    let proven = prove(value, candidate, oracle::base64);
     if proven.rejected() {
         warnings.push(Warning::OracleRejected {
             transform: Transform::NormalizedDataUrl,
@@ -883,152 +880,211 @@ fn nested_stylesheet(
 }
 
 pub(crate) fn stage(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<Warning>) {
+    let scripted = doc.tags().iter().any(|tag| tag.element == Element::Script);
+    let budget = (!options.keep_png).then(|| {
+        MemoryBudget::new(
+            options
+                .image_memory
+                .unwrap_or(Options::DEFAULT_IMAGE_MEMORY),
+        )
+    });
+    let per_tag: Vec<(Vec<Edit>, Vec<Warning>)> = doc
+        .tags()
+        .par_iter()
+        .with_max_len(1)
+        .map(|tag| tag_edits(doc, tag, scripted, budget.as_ref(), options))
+        .collect();
+    let (mut edits, mut warnings) = flattened(per_tag);
+    deduplicate_font_sources(doc, &mut edits, &mut warnings);
+    (edits, warnings)
+}
+
+fn flattened(parts: Vec<(Vec<Edit>, Vec<Warning>)>) -> (Vec<Edit>, Vec<Warning>) {
     let mut edits = Vec::new();
     let mut warnings = Vec::new();
-    let scripted = doc.tags().iter().any(|tag| tag.element == Element::Script);
-    for tag in doc.tags() {
-        for attr in &tag.attrs {
-            if matches!(&attr.name, AttrName::Other(name) if name == "style")
-                && !attr.value.contains('&')
-                && let Some(span) = &attr.value_span
-            {
-                let mut input = ParserInput::new(&attr.value);
-                let mut parser = Parser::new(&mut input);
-                let mut found = Vec::new();
-                if urls(&mut parser, false, &mut found).is_ok() {
-                    for (url, _, _) in found {
-                        let range = span.start + url.start..span.start + url.end;
-                        consider(
-                            doc,
-                            range,
-                            Target::Resource(tag.label().to_string()),
-                            ResourceContext {
-                                in_font: false,
-                                unhinted: false,
-                                hint: None,
-                                image: false,
-                            },
-                            options,
-                            &mut edits,
-                            &mut warnings,
-                        );
-                    }
+    for (part_edits, part_warnings) in parts {
+        edits.extend(part_edits);
+        warnings.extend(part_warnings);
+    }
+    (edits, warnings)
+}
+
+fn tag_edits(
+    doc: &Doc,
+    tag: &Tag,
+    scripted: bool,
+    budget: Option<&MemoryBudget>,
+    options: &Options,
+) -> (Vec<Edit>, Vec<Warning>) {
+    let mut edits = Vec::new();
+    let mut warnings = Vec::new();
+    for attr in &tag.attrs {
+        if matches!(&attr.name, AttrName::Other(name) if name == "style")
+            && !attr.value.contains('&')
+            && let Some(span) = &attr.value_span
+        {
+            let mut input = ParserInput::new(attr.value);
+            let mut parser = Parser::new(&mut input);
+            let mut found = Vec::new();
+            if urls(&mut parser, false, &mut found).is_ok() {
+                for (url, _, _) in found {
+                    let range = span.start + url.start..span.start + url.end;
+                    consider(
+                        doc,
+                        range,
+                        Target::Resource(tag.label().to_string()),
+                        ResourceContext {
+                            in_font: false,
+                            unhinted: false,
+                            hint: None,
+                            image: false,
+                            webp: None,
+                        },
+                        options,
+                        &mut edits,
+                        &mut warnings,
+                    );
                 }
             }
-            if !matches!(
-                attr.name,
-                AttrName::Src | AttrName::DataSrc | AttrName::Href
-            ) {
-                continue;
-            }
-            let Some(span) = attr.value_span.clone() else {
-                continue;
-            };
-            let target = Target::Resource(tag.label().to_string());
-            if tag.element == Element::Link
-                && attr.name == AttrName::Href
-                && nested_stylesheet(
-                    &doc.src()[span.clone()],
-                    span.clone(),
-                    target.clone(),
-                    options,
-                    &mut edits,
-                    &mut warnings,
-                )
-            {
-                continue;
-            }
-            let image = tag.element == Element::Img
-                && !tag.in_svg
-                && matches!(attr.name, AttrName::Src | AttrName::DataSrc);
-            consider(
-                doc,
-                span,
-                target,
-                ResourceContext {
-                    in_font: false,
-                    unhinted: false,
-                    hint: None,
-                    image,
-                },
+        }
+        if !matches!(
+            attr.name,
+            AttrName::Src | AttrName::DataSrc | AttrName::Href
+        ) {
+            continue;
+        }
+        let Some(span) = attr.value_span.clone() else {
+            continue;
+        };
+        let target = Target::Resource(tag.label().to_string());
+        if tag.element == Element::Link
+            && attr.name == AttrName::Href
+            && nested_stylesheet(
+                &doc.src()[span.clone()],
+                span.clone(),
+                target.clone(),
                 options,
                 &mut edits,
                 &mut warnings,
-            );
-        }
-        if matches!(tag.element, Element::Script | Element::Style)
-            && let Some(attr) = tag.attrs.iter().find(|a| {
-                a.name == AttrName::Type
-                    && ((tag.element == Element::Script
-                        && a.value.trim().eq_ignore_ascii_case("text/javascript"))
-                        || (tag.element == Element::Style
-                            && a.value.trim().eq_ignore_ascii_case("text/css")))
-            })
+            )
         {
-            let open_end = tag.body.as_ref().map_or(tag.span.end, |b| b.start);
-            let open_tag = &doc.src()[tag.span.start..open_end];
-            let ws_start = doc.src()[..attr.span.start]
-                .trim_end_matches(|c: char| c.is_ascii_whitespace())
-                .len()
-                .max(tag.span.start);
-            let edit_span = ws_start..attr.span.end;
-            let rel_start = ws_start - tag.span.start;
-            let rel_end = attr.span.end - tag.span.start;
-            let candidate = format!("{}{}", &open_tag[..rel_start], &open_tag[rel_end..]);
-            let proven = adopt(open_tag.to_string(), candidate, &oracle::DefaultAttr);
-            let target = Target::Resource(tag.label().to_string());
-            if proven.rejected() {
-                warnings.push(Warning::OracleRejected {
-                    transform: Transform::StrippedDefaultAttr,
-                    target,
-                });
-            } else {
-                edits.push(Edit {
-                    span: edit_span,
-                    text: String::new(),
-                    transform: Transform::StrippedDefaultAttr,
-                    rule: Rule::from(Transform::StrippedDefaultAttr),
-                    target,
-                });
+            continue;
+        }
+        let image = tag.element == Element::Img
+            && !tag.in_svg
+            && matches!(attr.name, AttrName::Src | AttrName::DataSrc);
+        consider(
+            doc,
+            span,
+            target,
+            ResourceContext {
+                in_font: false,
+                unhinted: false,
+                hint: None,
+                image,
+                webp: budget,
+            },
+            options,
+            &mut edits,
+            &mut warnings,
+        );
+    }
+    if matches!(tag.element, Element::Script | Element::Style)
+        && let Some(attr) = tag.attrs.iter().find(|a| {
+            a.name == AttrName::Type
+                && ((tag.element == Element::Script
+                    && a.value.trim().eq_ignore_ascii_case("text/javascript"))
+                    || (tag.element == Element::Style
+                        && a.value.trim().eq_ignore_ascii_case("text/css")))
+        })
+    {
+        let open_end = tag.body.as_ref().map_or(tag.span.end, |b| b.start);
+        let open_tag = &doc.src()[tag.span.start..open_end];
+        let ws_start = doc.src()[..attr.span.start]
+            .trim_end_matches(|c: char| c.is_ascii_whitespace())
+            .len()
+            .max(tag.span.start);
+        let edit_span = ws_start..attr.span.end;
+        let rel_start = ws_start - tag.span.start;
+        let rel_end = attr.span.end - tag.span.start;
+        let candidate = format!("{}{}", &open_tag[..rel_start], &open_tag[rel_end..]);
+        let proven = prove(open_tag, candidate, oracle::default_attr);
+        let target = Target::Resource(tag.label().to_string());
+        if proven.rejected() {
+            warnings.push(Warning::OracleRejected {
+                transform: Transform::StrippedDefaultAttr,
+                target,
+            });
+        } else {
+            edits.push(Edit {
+                span: edit_span,
+                text: String::new(),
+                transform: Transform::StrippedDefaultAttr,
+                rule: Rule::from(Transform::StrippedDefaultAttr),
+                target,
+            });
+        }
+    }
+    if !tag.in_svg && tag.element != Element::Svg {
+        let open_end = tag.body.as_ref().map_or(tag.span.end, |b| b.start);
+        let open_tag = &doc.src()[tag.span.start..open_end];
+        let mut cand_attrs = Vec::new();
+        for attr in &tag.attrs {
+            if matches!(tag.element, Element::Script | Element::Style)
+                && attr.name == AttrName::Type
+                && ((tag.element == Element::Script
+                    && attr.value.trim().eq_ignore_ascii_case("text/javascript"))
+                    || (tag.element == Element::Style
+                        && attr.value.trim().eq_ignore_ascii_case("text/css")))
+            {
+                continue;
+            }
+            if let Some(span) = &attr.value_span
+                && can_unquote(doc.src(), span)
+                && span.start > tag.span.start
+                && span.end < open_end
+            {
+                let rel_start = (span.start - 1) - tag.span.start;
+                let rel_end = (span.end + 1) - tag.span.start;
+                cand_attrs.push((rel_start, rel_end, span.clone()));
             }
         }
-        if !tag.in_svg && tag.element != Element::Svg {
-            let open_end = tag.body.as_ref().map_or(tag.span.end, |b| b.start);
-            let open_tag = &doc.src()[tag.span.start..open_end];
-            let mut cand_attrs = Vec::new();
-            for attr in &tag.attrs {
-                if matches!(tag.element, Element::Script | Element::Style)
-                    && attr.name == AttrName::Type
-                    && ((tag.element == Element::Script
-                        && attr.value.trim().eq_ignore_ascii_case("text/javascript"))
-                        || (tag.element == Element::Style
-                            && attr.value.trim().eq_ignore_ascii_case("text/css")))
-                {
-                    continue;
-                }
-                if let Some(span) = &attr.value_span
-                    && can_unquote(doc.src(), span)
-                    && span.start > tag.span.start
-                    && span.end < open_end
-                {
-                    let rel_start = (span.start - 1) - tag.span.start;
-                    let rel_end = (span.end + 1) - tag.span.start;
-                    cand_attrs.push((rel_start, rel_end, span.clone()));
-                }
+        if !cand_attrs.is_empty() {
+            let target = Target::Resource(tag.label().to_string());
+            let mut candidate = String::with_capacity(open_tag.len());
+            let mut cur = 0;
+            for (r_start, r_end, v_span) in &cand_attrs {
+                candidate.push_str(&open_tag[cur..*r_start]);
+                candidate.push_str(&doc.src()[v_span.clone()]);
+                cur = *r_end;
             }
-            if !cand_attrs.is_empty() {
-                let target = Target::Resource(tag.label().to_string());
-                let mut candidate = String::with_capacity(open_tag.len());
-                let mut cur = 0;
-                for (r_start, r_end, v_span) in &cand_attrs {
-                    candidate.push_str(&open_tag[cur..*r_start]);
-                    candidate.push_str(&doc.src()[v_span.clone()]);
-                    cur = *r_end;
+            candidate.push_str(&open_tag[cur..]);
+            let proven = prove(open_tag, candidate, oracle::attr_quotes);
+            if !proven.rejected() {
+                for (_, _, v_span) in cand_attrs {
+                    edits.push(Edit {
+                        span: v_span.start - 1..v_span.end + 1,
+                        text: doc.src()[v_span.clone()].to_string(),
+                        transform: Transform::NormalizedAttrQuotes,
+                        rule: Rule::from(Transform::NormalizedAttrQuotes),
+                        target: target.clone(),
+                    });
                 }
-                candidate.push_str(&open_tag[cur..]);
-                let proven = adopt(open_tag.to_string(), candidate, &oracle::AttrQuotes);
-                if !proven.rejected() {
-                    for (_, _, v_span) in cand_attrs {
+            } else {
+                for (r_start, r_end, v_span) in cand_attrs {
+                    let single_cand = format!(
+                        "{}{}{}",
+                        &open_tag[..r_start],
+                        &doc.src()[v_span.clone()],
+                        &open_tag[r_end..]
+                    );
+                    let proven = prove(open_tag, single_cand, oracle::attr_quotes);
+                    if proven.rejected() {
+                        warnings.push(Warning::OracleRejected {
+                            transform: Transform::NormalizedAttrQuotes,
+                            target: target.clone(),
+                        });
+                    } else {
                         edits.push(Edit {
                             span: v_span.start - 1..v_span.end + 1,
                             text: doc.src()[v_span.clone()].to_string(),
@@ -1037,82 +1093,64 @@ pub(crate) fn stage(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<Warning>) {
                             target: target.clone(),
                         });
                     }
+                }
+            }
+        }
+    }
+    if tag.element == Element::Script
+        && !tag.in_svg
+        && tag.attr(AttrName::Src).is_none()
+        && let Some(body) = &tag.body
+    {
+        let script_type = tag.attr(AttrName::Type).unwrap_or("");
+        let kind = crate::js::ScriptKind::parse(script_type);
+        if matches!(
+            kind,
+            crate::js::ScriptKind::Classic | crate::js::ScriptKind::Module
+        ) {
+            let code = &doc.src()[body.clone()];
+            if let Some(candidate) = minify_script(code) {
+                let proven = prove(code, candidate, oracle::js_token_stream);
+                let target = Target::Resource(tag.label().to_string());
+                if proven.rejected() {
+                    warnings.push(Warning::OracleRejected {
+                        transform: Transform::MinifiedScript,
+                        target,
+                    });
                 } else {
-                    for (r_start, r_end, v_span) in cand_attrs {
-                        let single_cand = format!(
-                            "{}{}{}",
-                            &open_tag[..r_start],
-                            &doc.src()[v_span.clone()],
-                            &open_tag[r_end..]
-                        );
-                        let proven = adopt(open_tag.to_string(), single_cand, &oracle::AttrQuotes);
-                        if proven.rejected() {
-                            warnings.push(Warning::OracleRejected {
-                                transform: Transform::NormalizedAttrQuotes,
-                                target: target.clone(),
-                            });
-                        } else {
-                            edits.push(Edit {
-                                span: v_span.start - 1..v_span.end + 1,
-                                text: doc.src()[v_span.clone()].to_string(),
-                                transform: Transform::NormalizedAttrQuotes,
-                                rule: Rule::from(Transform::NormalizedAttrQuotes),
-                                target: target.clone(),
-                            });
-                        }
-                    }
+                    edits.push(Edit {
+                        span: body.clone(),
+                        text: proven.into_inner(),
+                        transform: Transform::MinifiedScript,
+                        rule: Rule::from(Transform::MinifiedScript),
+                        target,
+                    });
                 }
             }
         }
-        if tag.element == Element::Script
-            && !tag.in_svg
-            && tag.attr(AttrName::Src).is_none()
-            && let Some(body) = &tag.body
-        {
-            let script_type = tag.attr(AttrName::Type).unwrap_or("");
-            let kind = crate::js::ScriptKind::parse(script_type);
-            if matches!(
-                kind,
-                crate::js::ScriptKind::Classic | crate::js::ScriptKind::Module
-            ) {
-                let code = &doc.src()[body.clone()];
-                if let Some(candidate) = minify_script(code) {
-                    let proven = adopt(code.to_string(), candidate, &oracle::JsTokenStream);
-                    let target = Target::Resource(tag.label().to_string());
-                    if proven.rejected() {
-                        warnings.push(Warning::OracleRejected {
-                            transform: Transform::MinifiedScript,
-                            target,
-                        });
-                    } else {
-                        edits.push(Edit {
-                            span: body.clone(),
-                            text: proven.into_inner(),
-                            transform: Transform::MinifiedScript,
-                            rule: Rule::from(Transform::MinifiedScript),
-                            target,
-                        });
-                    }
-                }
-            }
-        }
-        if tag.element == Element::Style
-            && let Some(body) = &tag.body
-        {
-            stylesheet(
-                doc,
-                body.clone(),
-                Target::Resource(tag.label().to_string()),
-                options,
-                !scripted,
-                &mut edits,
-                &mut warnings,
-            );
-            let mut input = ParserInput::new(&doc.src()[body.clone()]);
-            let mut parser = Parser::new(&mut input);
-            let mut found = Vec::new();
-            if urls(&mut parser, false, &mut found).is_ok() {
-                for (span, in_font, end) in found {
+    }
+    if tag.element == Element::Style
+        && let Some(body) = &tag.body
+    {
+        stylesheet(
+            doc,
+            body.clone(),
+            Target::Resource(tag.label().to_string()),
+            options,
+            !scripted,
+            &mut edits,
+            &mut warnings,
+        );
+        let mut input = ParserInput::new(&doc.src()[body.clone()]);
+        let mut parser = Parser::new(&mut input);
+        let mut found = Vec::new();
+        if urls(&mut parser, false, &mut found).is_ok() {
+            let per_url = found
+                .into_par_iter()
+                .with_max_len(1)
+                .map(|(span, in_font, end)| {
+                    let mut edits = Vec::new();
+                    let mut warnings = Vec::new();
                     let rest = doc.src()[body.start + end..body.end]
                         .trim_start_matches(|c: char| c.is_ascii_whitespace());
                     let unhinted = rest.starts_with([';', '}', ',']);
@@ -1129,16 +1167,19 @@ pub(crate) fn stage(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<Warning>) {
                             unhinted,
                             hint: hint.as_ref(),
                             image: false,
+                            webp: None,
                         },
                         options,
                         &mut edits,
                         &mut warnings,
                     );
-                }
-            }
+                    (edits, warnings)
+                });
+            let (url_edits, url_warnings) = flattened(per_url.collect());
+            edits.extend(url_edits);
+            warnings.extend(url_warnings);
         }
     }
-    deduplicate_font_sources(doc, &mut edits, &mut warnings);
     (edits, warnings)
 }
 
@@ -1163,6 +1204,22 @@ impl<T> Proven<T> {
     #[doc = "Returns whether the candidate was rejected."]
     pub fn rejected(&self) -> bool {
         self.rejected
+    }
+}
+
+fn prove<B: ToOwned + ?Sized>(
+    original: &B,
+    candidate: B::Owned,
+    equivalent: impl FnOnce(&B, &B) -> bool,
+) -> Proven<B::Owned> {
+    let accepted = equivalent(original, candidate.borrow());
+    Proven {
+        value: if accepted {
+            candidate
+        } else {
+            original.to_owned()
+        },
+        rejected: !accepted,
     }
 }
 

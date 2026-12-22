@@ -51,13 +51,13 @@ struct Decoded {
 }
 
 struct EncodedUri<'a> {
-    attr: AttrName,
+    attr: AttrName<'a>,
     value: &'a str,
     converted: Option<String>,
 }
 
 struct Candidate<'a> {
-    tag: &'a Tag,
+    tag: &'a Tag<'a>,
     uris: Vec<EncodedUri<'a>>,
 }
 
@@ -96,7 +96,7 @@ pub(crate) fn stage(
                 .filter(|attr| matches!(attr.name, AttrName::Src | AttrName::DataSrc))
                 .map(|attr| EncodedUri {
                     attr: attr.name.clone(),
-                    value: &attr.value,
+                    value: attr.value,
                     converted: None,
                 })
                 .collect(),
@@ -217,7 +217,7 @@ fn recompress(decoded: &Decoded, tuning: Tuning, webp: Option<&MemoryBudget>) ->
     }
 }
 
-struct MemoryBudget {
+pub(crate) struct MemoryBudget {
     total: u64,
     free: Mutex<u64>,
     freed: Condvar,
@@ -229,7 +229,7 @@ struct Held<'a> {
 }
 
 impl MemoryBudget {
-    fn new(total: u64) -> MemoryBudget {
+    pub(crate) fn new(total: u64) -> MemoryBudget {
         MemoryBudget {
             total,
             free: Mutex::new(total),
@@ -360,7 +360,7 @@ fn recompress_png(bytes: &[u8], pixels: u64, tuning: Tuning) -> Option<Vec<u8>> 
 pub(crate) fn exact_candidates(
     bytes: &[u8],
     tuning: Tuning,
-    webp_memory: Option<u64>,
+    webp: Option<&MemoryBudget>,
 ) -> Vec<(Mime, Vec<u8>)> {
     let Ok(reader) = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format() else {
         return Vec::new();
@@ -391,7 +391,7 @@ pub(crate) fn exact_candidates(
             candidates.push((Mime::ImagePng, png));
         }
     }
-    if let Some(memory) = webp_memory.filter(|_| crate::exact::oracle::webp_eligible(bytes)) {
+    if let Some(budget) = webp.filter(|_| crate::exact::oracle::webp_eligible(bytes)) {
         let decoded = Decoded {
             image: data::DataUri {
                 mime: Mime::ImagePng,
@@ -399,7 +399,7 @@ pub(crate) fn exact_candidates(
             },
             pixels,
         };
-        if let Some(webp) = lossless_webp(&decoded, &MemoryBudget::new(memory))
+        if let Some(webp) = lossless_webp(&decoded, budget)
             && webp.len() < bytes.len()
         {
             candidates.push((Mime::ImageWebp, webp));
