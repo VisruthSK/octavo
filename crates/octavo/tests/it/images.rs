@@ -1,8 +1,9 @@
-use crate::common::{optimized, optimized_with};
+use crate::common::{data_uri, optimized, optimized_with, page};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use flate2::{Compression, Crc, write::ZlibEncoder};
 use image::ImageEncoder;
-use octavo::{ImageEncoding, ImageFormat, Mode, Options};
+use octavo::{ImageEncoding, ImageFormat, Mode, Options, optimize};
+use proptest::{prelude::*, test_runner::FileFailurePersistence};
 use std::io::Write;
 use std::num::NonZeroU32;
 
@@ -306,4 +307,139 @@ fn a_sixteen_bit_png_stays_a_png() {
     let png = encode_png(&pixels, 96, 96, image::ColorType::Rgba16);
     let html = optimized(&page("src", &png), Mode::Serve).html;
     assert!(embedded_webp(&html).is_none());
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Picture {
+    Chart,
+    Gradient,
+    Photo,
+    Noise,
+    Text,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Alpha {
+    Opaque,
+    Holes,
+    Soft,
+}
+
+fn scrambled(x: u32, y: u32, seed: u32) -> u32 {
+    let mut value = x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77) ^ seed;
+    value = (value ^ (value >> 15)).wrapping_mul(0xC2B2_AE3D);
+    value ^ (value >> 13)
+}
+
+fn colour(picture: Picture, x: u32, y: u32, seed: u32) -> [u8; 3] {
+    let noise = scrambled(x, y, seed).to_le_bytes();
+    let slope = [(x / 3) as u8, (y / 2) as u8, ((x + y) / 4) as u8];
+    match picture {
+        Picture::Chart if x.is_multiple_of(50) || y.is_multiple_of(40) => [220, 220, 220],
+        Picture::Chart if scrambled(x / 25, 0, seed) % 300 > y => [31, 119, 180],
+        Picture::Chart => [255, 255, 255],
+        Picture::Gradient => slope,
+        Picture::Photo => [0, 1, 2].map(|at| slope[at].wrapping_add(noise[at] % 12)),
+        Picture::Noise => [noise[0], noise[1], noise[2]],
+        Picture::Text if scrambled(x / 2, y / 3, seed).is_multiple_of(5) => [20, 20, 30],
+        Picture::Text => [250, 250, 245],
+    }
+}
+
+fn drawn(picture: Picture, alpha: Alpha, width: u32, height: u32, seed: u32) -> image::RgbaImage {
+    image::RgbaImage::from_fn(width, height, |x, y| {
+        let [r, g, b] = colour(picture, x, y, seed);
+        let opacity = match alpha {
+            Alpha::Opaque => 255,
+            Alpha::Holes if scrambled(x / 16, y / 16, seed).is_multiple_of(3) => 0,
+            Alpha::Holes => 255,
+            Alpha::Soft => (x % 256) as u8,
+        };
+        image::Rgba([r, g, b, opacity])
+    })
+}
+
+fn encoded_png(image: &image::RgbaImage, alpha: Alpha) -> Vec<u8> {
+    let image = image::DynamicImage::ImageRgba8(image.clone());
+    let image = match alpha {
+        Alpha::Opaque => image::DynamicImage::ImageRgb8(image.into_rgb8()),
+        Alpha::Holes | Alpha::Soft => image,
+    };
+    let mut png = std::io::Cursor::new(Vec::new());
+    image.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    png.into_inner()
+}
+
+fn embedded_pixels(html: &str) -> Vec<u8> {
+    if let Some(webp) = embedded_webp(html) {
+        return decoded_rgba(&webp);
+    }
+    let marker = "data:image/png;base64,";
+    let start = html.find(marker).expect("an embedded image") + marker.len();
+    let end = start + html[start..].find('"').unwrap();
+    image::load_from_memory(&STANDARD.decode(&html[start..end]).unwrap())
+        .unwrap()
+        .into_rgba8()
+        .into_raw()
+}
+
+fn keeps_every_pixel(picture: Picture, alpha: Alpha, (width, height): (u32, u32), seed: u32) {
+    let image = drawn(picture, alpha, width, height, seed);
+    let src = data_uri("image/png", &encoded_png(&image, alpha));
+    let html = page("", &format!("<img alt=\"figure\" src=\"{src}\">"));
+    for mode in [Mode::Exact, Mode::Serve] {
+        let out = optimize(&html, &Options::new(mode)).unwrap();
+        assert!(out.html.len() <= html.len(), "{mode}");
+        assert!(
+            embedded_pixels(&out.html) == *image.as_raw(),
+            "{mode} changed a pixel of {picture:?} {alpha:?} {width}x{height} {seed}"
+        );
+    }
+}
+
+fn picture() -> impl Strategy<Value = Picture> {
+    prop::sample::select(vec![
+        Picture::Chart,
+        Picture::Gradient,
+        Picture::Photo,
+        Picture::Noise,
+        Picture::Text,
+    ])
+}
+
+fn size() -> impl Strategy<Value = (u32, u32)> {
+    prop_oneof![
+        4 => (1u32..400, 1u32..400),
+        1 => (1u32..4, 1000u32..5000),
+        1 => (1000u32..5000, 1u32..4),
+    ]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 48, failure_persistence: Some(Box::new(FileFailurePersistence::Off)), ..ProptestConfig::default() })]
+
+    #[test]
+    fn images_of_any_kind_and_size_keep_every_pixel(
+        picture in picture(),
+        alpha in prop::sample::select(vec![Alpha::Opaque, Alpha::Holes, Alpha::Soft]),
+        size in size(),
+        seed in any::<u32>(),
+    ) {
+        keeps_every_pixel(picture, alpha, size, seed);
+    }
+}
+
+#[test]
+fn a_large_chart_keeps_every_pixel() {
+    keeps_every_pixel(Picture::Chart, Alpha::Opaque, (3000, 2000), 7);
+}
+
+#[test]
+fn a_large_photo_keeps_every_pixel() {
+    keeps_every_pixel(Picture::Photo, Alpha::Opaque, (2400, 1600), 7);
+}
+
+#[test]
+fn a_large_picture_with_holes_keeps_every_pixel() {
+    keeps_every_pixel(Picture::Text, Alpha::Holes, (2400, 1600), 7);
 }
