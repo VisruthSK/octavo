@@ -73,9 +73,10 @@ impl Words {
             }
             return;
         }
-        if !self.set.contains(token) {
-            self.set.insert(token.to_string());
+        if self.set.contains(token) {
+            return;
         }
+        self.set.insert(token.to_string());
         if token.chars().any(char::is_uppercase) {
             let lower = token.to_lowercase();
             if !self.set.contains(&lower) {
