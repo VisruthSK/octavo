@@ -1,5 +1,5 @@
 use crate::common::{archive, busy_script, data_uri, optimized_with, page, serve};
-use octavo::{Mode, Options, Tuning, optimize};
+use octavo::{Cache, Mode, Options, Tuning, optimize};
 
 #[test]
 fn css_comments_mentioning_custom_properties_do_not_swallow_rules() {
@@ -437,10 +437,24 @@ fn font_page(text: &str) -> String {
     page(&format!("<style>{css}</style>"), &format!("<p>{text}</p>"))
 }
 
+#[derive(Debug)]
+struct Folder(std::path::PathBuf);
+
+impl Cache for Folder {
+    fn load(&self, key: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.0.join(key)).ok()
+    }
+
+    fn store(&self, key: &str, value: &[u8]) {
+        std::fs::create_dir_all(&self.0).expect("cache folder");
+        std::fs::write(self.0.join(key), value).expect("cache entry");
+    }
+}
+
 fn cache_options(directory: &std::path::Path) -> Options {
     let mut options = Options::new(Mode::Serve);
     options.subset_text_fonts = false;
-    options.cache_directory = Some(directory.to_path_buf());
+    options.cache = Some(std::sync::Arc::new(Folder(directory.join("fonts"))));
     options
 }
 

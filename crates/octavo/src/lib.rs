@@ -39,12 +39,13 @@ mod site;
 mod versions;
 mod words;
 
+pub use cache::Cache;
 pub use check::Url;
 pub use embed::{Embedded, Loaded, Resources, embed_resources};
 pub use site::{SiteChange, SiteError, SiteKind, SiteReport, audit_directory, optimize_directory};
 
 use doc::{Doc, Edit, Edits};
-use std::{fmt, num::NonZeroU32, ops::Range, str::FromStr};
+use std::{fmt, num::NonZeroU32, ops::Range, str::FromStr, sync::Arc};
 
 /// How aggressively a document is rewritten.
 ///
@@ -170,14 +171,9 @@ pub struct Options {
     /// the others wait for memory, so a lower limit costs time and a higher one
     /// costs memory.
     pub image_memory: Option<u64>,
-    /// The root of the cache that remembers work between runs, with one
-    /// subfolder per kind of entry. Today that is `fonts`: fonts converted
-    /// whole, which are the slowest step in most documents and repeat across
-    /// documents rendered by the same tool. There is one file per distinct
-    /// font, named by a hash of its bytes and quality; subsetted fonts are
-    /// cheap and are never stored, so the folder does not fill with variants.
-    /// `None` keeps nothing.
-    pub cache_directory: Option<std::path::PathBuf>,
+    /// Remembers converted fonts between documents and runs. `None` keeps
+    /// nothing.
+    pub cache: Option<Arc<dyn Cache>>,
     /// How hard the compressors for fonts, PNG images and the packed blob
     /// work. It is independent of the [`Mode`].
     pub tuning: Tuning,
@@ -199,7 +195,7 @@ impl Options {
             strip_licenses: false,
             keep_png: false,
             image_memory: None,
-            cache_directory: None,
+            cache: None,
             tuning: Tuning::BALANCED,
         }
     }
@@ -708,7 +704,7 @@ fn heuristic_edits(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<(String, usi
                         &words,
                         options.subset_text_fonts,
                         licenses,
-                        options.cache_directory.as_deref(),
+                        options.cache.as_deref(),
                         options.tuning,
                     )
                 },

@@ -1,14 +1,17 @@
+mod cache;
+
 use anstream::{eprintln, println};
 use anstyle::{AnsiColor, Style};
 use bytesize::ByteSize;
+use cache::DiskCache;
 use clap::{
     Args, CommandFactory, FromArgMatches, Parser, ValueEnum, builder::Styles, value_parser,
 };
 use indicatif::{ProgressBar, ProgressStyle};
 use octavo::{
-    Error as OctavoError, ImageEncoding, ImageFormat, Loaded, Mode, Options, Quality, Resources,
-    SiteChange, SiteKind, SiteReport, Transform, Tuning, Warning, audit_directory, embed_resources,
-    optimize, optimize_directory,
+    Cache, Error as OctavoError, ImageEncoding, ImageFormat, Loaded, Mode, Options, Quality,
+    Resources, SiteChange, SiteKind, SiteReport, Transform, Tuning, Warning, audit_directory,
+    embed_resources, optimize, optimize_directory,
 };
 use std::{
     collections::{BTreeMap, HashSet},
@@ -16,6 +19,7 @@ use std::{
     num::{NonZeroU32, NonZeroUsize},
     path::{Path, PathBuf},
     process::ExitCode,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -375,11 +379,12 @@ fn main() -> ExitCode {
     options.strip_licenses = strip_licenses;
     options.keep_png = keep_png;
     options.image_memory = image_memory.map(|mib| mib.saturating_mul(1_048_576));
-    options.cache_directory = if no_cache {
+    let cache_root = if no_cache {
         None
     } else {
         cache_dir.or_else(default_cache_dir)
     };
+    options.cache = cache_root.map(|root| Arc::new(DiskCache::new(&root)) as Arc<dyn Cache>);
     options.tuning = if maximum {
         Tuning::MAXIMUM
     } else {

@@ -1,5 +1,5 @@
 use crate::{
-    Licenses, Transform, Tuning,
+    Cache, Licenses, Transform, Tuning,
     data::{self, Mime},
     doc::{Doc, Edit},
     fonts,
@@ -26,7 +26,6 @@ use std::{
     borrow::Cow,
     collections::{HashMap, HashSet},
     convert::Infallible,
-    path::Path,
     sync::{Arc, RwLock},
 };
 
@@ -499,7 +498,7 @@ pub(crate) fn stage(
     words: &Words,
     subset_text_fonts: bool,
     licenses: Licenses,
-    cache: Option<&Path>,
+    cache: Option<&dyn Cache>,
     tuning: Tuning,
 ) -> (Vec<Edit>, Vec<(String, usize)>) {
     let sources: Vec<(&Tag, Cow<str>)> = doc

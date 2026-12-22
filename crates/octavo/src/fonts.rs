@@ -1,5 +1,5 @@
 use crate::{
-    Licenses, Tuning, cache,
+    Cache, Licenses, Tuning, cache,
     data::{self, Mime},
     words::Words,
 };
@@ -24,7 +24,7 @@ use read_fonts::{
     types::{GlyphId, NameId, Tag as SfntTag},
 };
 use skrifa::{FontRef, MetadataProvider, raw::TableProvider, string::StringId};
-use std::{borrow::Cow, collections::HashSet, convert::Infallible, ops::Range, path::Path};
+use std::{borrow::Cow, collections::HashSet, convert::Infallible, ops::Range};
 
 const WESTERN_TEXT: [Range<u32>; 3] = [0x20..0x250, 0x2000..0x2070, 0x20A0..0x20D0];
 const QUOTES: [char; 2] = ['"', '\''];
@@ -81,7 +81,7 @@ pub(crate) struct Settings<'a> {
     pub(crate) words: &'a Words,
     pub(crate) subset_text_fonts: bool,
     pub(crate) notices: Licenses,
-    pub(crate) cache: Option<&'a Path>,
+    pub(crate) cache: Option<&'a dyn Cache>,
     pub(crate) tuning: Tuning,
 }
 
@@ -162,16 +162,13 @@ pub(crate) struct Rewritten {
 pub(crate) fn exact_transcode(
     bytes: &[u8],
     tuning: Tuning,
-    cache: Option<&Path>,
+    cache: Option<&dyn Cache>,
 ) -> Option<Vec<u8>> {
     let quality = tuning.woff2_quality.min(11);
-    let entry = cache.map(|root| {
-        let key = cache::key(&[b"exact", bytes, &[quality]]);
-        (root.join(cache::FONTS), key)
-    });
+    let entry = cache.map(|cache| (cache, cache::key(&[b"exact", bytes, &[quality]])));
     if let Some(woff2) = entry
         .as_ref()
-        .and_then(|(directory, key)| cache::load(directory, key))
+        .and_then(|(cache, key)| cache.load(key.as_str()))
         .filter(|woff2| woff2.starts_with(b"wOF2"))
     {
         return Some(woff2);
@@ -190,8 +187,8 @@ pub(crate) fn exact_transcode(
         },
     )
     .ok()?;
-    if let Some((directory, key)) = &entry {
-        cache::store(directory, key, &woff2);
+    if let Some((cache, key)) = &entry {
+        cache.store(key.as_str(), &woff2);
     }
     Some(woff2)
 }
@@ -240,7 +237,11 @@ pub(crate) fn text_charset(chars: impl IntoIterator<Item = char>) -> HashSet<cha
     set
 }
 
-pub(crate) fn woff2_file(bytes: &[u8], cache: Option<&Path>, tuning: Tuning) -> Option<Vec<u8>> {
+pub(crate) fn woff2_file(
+    bytes: &[u8],
+    cache: Option<&dyn Cache>,
+    tuning: Tuning,
+) -> Option<Vec<u8>> {
     transcode(
         bytes,
         None,
@@ -565,7 +566,7 @@ fn transcode(
     chars: Option<&HashSet<char>>,
     category: FontCategory,
     notices: Licenses,
-    cache: Option<&Path>,
+    cache: Option<&dyn Cache>,
     tuning: Tuning,
 ) -> Option<Transcoded> {
     let quality = tuning.woff2_quality.min(11);
@@ -577,15 +578,16 @@ fn transcode(
     let kept_whole =
         category == FontCategory::Text && chars.is_some() && !subsetting_is_exact(&sfnt);
     let chars = if kept_whole { None } else { chars };
-    let (Some(root), None) = (cache, chars) else {
+    let (Some(cache), None) = (cache, chars) else {
         return convert(&sfnt, chars, notices, quality).map(|converted| Transcoded {
             kept_whole,
             ..converted
         });
     };
-    let directory = root.join(cache::FONTS);
     let key = cache::key(&[bytes, &[quality]]);
-    if let Some(entry) = cache::load(&directory, &key).and_then(|entry| Transcoded::decode(&entry))
+    if let Some(entry) = cache
+        .load(key.as_str())
+        .and_then(|entry| Transcoded::decode(&entry))
     {
         return Some(Transcoded {
             kept_whole,
@@ -593,7 +595,7 @@ fn transcode(
         });
     }
     let converted = convert(&sfnt, chars, notices, quality)?;
-    cache::store(&directory, &key, &converted.encode());
+    cache.store(key.as_str(), &converted.encode());
     Some(Transcoded {
         kept_whole,
         ..converted

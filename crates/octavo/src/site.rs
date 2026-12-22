@@ -355,7 +355,7 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
             let (woff2, notice) = match &subset {
                 Some(chars) => fonts::woff2_file_subsets(&bytes, chars, tuning),
                 None if is_exact => exact::font_file(&bytes, options).map(|woff2| (woff2, None)),
-                None => fonts::woff2_file(&bytes, options.cache_directory.as_deref(), tuning)
+                None => fonts::woff2_file(&bytes, options.cache.as_deref(), tuning)
                     .map(|woff2| (woff2, None)),
             }?;
             let target = woff2_name(key);
@@ -877,7 +877,7 @@ fn optimize_stylesheet(css_text: &str, words: &Words, options: &Options) -> Opti
         words,
         false,
         options.licenses(),
-        options.cache_directory.as_deref(),
+        options.cache.as_deref(),
         options.tuning,
     );
     let applied = Edits::new(edits).apply(&wrapped);
