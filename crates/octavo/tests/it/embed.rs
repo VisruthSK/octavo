@@ -1,5 +1,5 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
-use octavo::{Loaded, Mode, Resources, embed_resources, is_self_contained, optimize};
+use octavo::{Error, Loaded, Mode, Options, Resources, embed_resources, optimize};
 use std::collections::HashMap;
 
 struct Files(HashMap<&'static str, Vec<u8>>);
@@ -46,6 +46,14 @@ fn decoded(html: &str, prefix: &str) -> String {
     let start = html.find(prefix).expect("a data URL") + prefix.len();
     let end = start + html[start..].find('"').unwrap();
     String::from_utf8(STANDARD.decode(&html[start..end]).unwrap()).unwrap()
+}
+
+fn is_self_contained(html: &str) -> bool {
+    match optimize(html, &Options::new(Mode::Serve)) {
+        Ok(_) => true,
+        Err(Error::NotSelfContained(_)) => false,
+        Err(error) => panic!("{error}"),
+    }
 }
 
 #[test]
@@ -136,7 +144,8 @@ fn an_embedded_page_can_be_optimized() {
         &page(r#"<link rel="stylesheet" href="style.css"><p class="used">x</p>"#),
         &mut files,
     );
-    let out = optimize(&embedded.html, Mode::Serve).expect("self-contained after embedding");
+    let out = optimize(&embedded.html, &Options::new(Mode::Serve))
+        .expect("self-contained after embedding");
     assert!(
         out.html.contains(".used{color:red}") && !out.html.contains("unused"),
         "{}",

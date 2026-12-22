@@ -1,5 +1,5 @@
-use crate::common::{archive, busy_script, data_uri, page, serve, simplified};
-use octavo::{Compression, Mode, Options, Tuning, optimize, simplify};
+use crate::common::{archive, busy_script, data_uri, optimized_with, page, serve};
+use octavo::{Mode, Options, Tuning, optimize};
 
 #[test]
 fn css_comments_mentioning_custom_properties_do_not_swallow_rules() {
@@ -220,7 +220,7 @@ fn scanner_survives_stray_angle_brackets_and_unterminated_constructs() {
         "<script>x</scriptx><script>y</script>",
         "<svg><svg><circle/></svg>",
     ] {
-        let _ = simplify(src, Options::default());
+        let _ = optimize(src, &Options::new(Mode::Serve));
     }
 }
 
@@ -235,7 +235,7 @@ fn every_truncation_of_a_realistic_document_is_handled_without_panicking() {
         "<p class=\"a\">héllo ✓</p><svg><circle r=\"1\"/></svg>",
     );
     for end in (0..whole.len()).filter(|i| whole.is_char_boundary(*i)) {
-        let _ = optimize(&whole[..end], Mode::Archive);
+        let _ = optimize(&whole[..end], &Options::new(Mode::Archive));
     }
 }
 
@@ -357,7 +357,7 @@ fn an_html_word_inside_a_script_is_not_a_document() {
         "<!-- <html> --><p>x</p>",
     ] {
         assert_eq!(
-            optimize(src, Mode::Serve).unwrap_err(),
+            optimize(src, &Options::new(Mode::Serve)).unwrap_err(),
             octavo::Error::NotHtml,
             "{src}"
         );
@@ -376,12 +376,9 @@ fn a_css_banner_is_printed_exactly_once_unless_licenses_are_stripped() {
     let kept = serve(&src);
     assert_eq!(kept.matches("Bootstrap v5.3.3").count(), 1, "{kept}");
     assert!(!kept.contains(".dead-0"), "{kept}");
-    let stripped = simplified(&src, {
-        let mut options = Options::default();
-        options.strip_licenses = true;
-        options
-    })
-    .pack(Mode::Serve);
+    let mut options = Options::new(Mode::Serve);
+    options.strip_licenses = true;
+    let stripped = optimized_with(&src, &options);
     assert!(
         !stripped.html.contains("Bootstrap v5.3.3"),
         "{}",
@@ -441,7 +438,7 @@ fn font_page(text: &str) -> String {
 }
 
 fn cache_options(directory: &std::path::Path) -> Options {
-    let mut options = Options::default();
+    let mut options = Options::new(Mode::Serve);
     options.subset_text_fonts = false;
     options.cache_directory = Some(directory.to_path_buf());
     options
@@ -457,22 +454,17 @@ fn scratch(name: &str) -> std::path::PathBuf {
 fn a_cached_font_gives_exactly_the_same_output_as_a_converted_one() {
     let directory = scratch("font-cache-same");
     let html = font_page("A");
-    let mut whole = Options::default();
+    let mut whole = Options::new(Mode::Serve);
     whole.subset_text_fonts = false;
-    let uncached = simplify(&html, whole)
-        .expect("supported")
-        .pack(Mode::Serve)
-        .html;
-    let first = simplify(&html, cache_options(&directory)).expect("supported");
-    let first = first.pack(Mode::Serve).html;
+    let uncached = optimized_with(&html, &whole).html;
+    let first = optimized_with(&html, &cache_options(&directory)).html;
     assert_eq!(
         std::fs::read_dir(directory.join("fonts"))
             .expect("cache written")
             .count(),
         1
     );
-    let second = simplify(&html, cache_options(&directory)).expect("supported");
-    let second = second.pack(Mode::Serve).html;
+    let second = optimized_with(&html, &cache_options(&directory)).html;
     assert_eq!(first, uncached);
     assert_eq!(second, uncached);
     assert_eq!(
@@ -489,11 +481,11 @@ fn only_whole_fonts_are_cached_and_subsets_never_add_entries() {
     let html = font_page("A");
     let mut subset = cache_options(&directory);
     subset.subset_text_fonts = true;
-    simplify(&font_page("A"), subset.clone()).expect("supported");
-    simplify(&font_page("B"), subset).expect("supported");
+    optimize(&font_page("A"), &subset).expect("supported");
+    optimize(&font_page("B"), &subset).expect("supported");
     assert!(!directory.join("fonts").exists());
-    simplify(&html, cache_options(&directory)).expect("supported");
-    simplify(&font_page("B"), cache_options(&directory)).expect("supported");
+    optimize(&html, &cache_options(&directory)).expect("supported");
+    optimize(&font_page("B"), &cache_options(&directory)).expect("supported");
     assert_eq!(
         std::fs::read_dir(directory.join("fonts"))
             .expect("entries")
@@ -506,7 +498,7 @@ fn only_whole_fonts_are_cached_and_subsets_never_add_entries() {
 fn a_damaged_cache_entry_is_ignored_and_replaced() {
     let directory = scratch("font-cache-damaged");
     let html = font_page("A");
-    simplify(&html, cache_options(&directory)).expect("supported");
+    optimize(&html, &cache_options(&directory)).expect("supported");
     let entry = std::fs::read_dir(directory.join("fonts"))
         .expect("entry")
         .next()
@@ -514,22 +506,15 @@ fn a_damaged_cache_entry_is_ignored_and_replaced() {
         .expect("readable")
         .path();
     std::fs::write(&entry, b"not a cache entry").expect("overwrite");
-    let out = simplify(&html, cache_options(&directory))
-        .expect("supported")
-        .pack(Mode::Serve)
-        .html;
+    let out = optimized_with(&html, &cache_options(&directory)).html;
     assert!(out.contains("data:font/woff2"), "{out}");
     assert!(std::fs::read(&entry).expect("rewritten").len() > 20);
 }
 
-fn packed_size(html: &str, compression: Compression) -> usize {
-    let mut options = Options::default();
-    options.compression = compression;
-    simplify(html, options)
-        .expect("supported")
-        .pack(Mode::Archive)
-        .html
-        .len()
+fn packed_size(html: &str, tuning: Tuning) -> usize {
+    let mut options = Options::new(Mode::Archive);
+    options.tuning = tuning;
+    optimized_with(html, &options).html.len()
 }
 
 #[test]
@@ -539,9 +524,7 @@ fn stronger_compression_is_never_larger() {
     tuning.woff2_quality = 0;
     tuning.png_preset = Some(0);
     tuning.brotli_quality = Some(0);
-    let weakest = Compression::Custom(tuning);
-    let sizes =
-        [Compression::Maximum, Compression::Balanced, weakest].map(|c| packed_size(&html, c));
+    let sizes = [Tuning::MAXIMUM, Tuning::BALANCED, tuning].map(|c| packed_size(&html, c));
     assert!(sizes[0] <= sizes[1] && sizes[1] <= sizes[2], "{sizes:?}");
 }
 
@@ -553,8 +536,8 @@ fn custom_font_quality_has_its_own_cache_entry() {
         let mut options = cache_options(&directory);
         let mut tuning = Tuning::BALANCED;
         tuning.woff2_quality = woff2_quality;
-        options.compression = Compression::Custom(tuning);
-        simplify(&html, options).expect("supported");
+        options.tuning = tuning;
+        optimize(&html, &options).expect("supported");
     }
     assert_eq!(
         std::fs::read_dir(directory.join("fonts"))

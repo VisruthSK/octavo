@@ -10,17 +10,14 @@
 //! anything Octavo does not understand stays exactly as it was.
 //!
 //! ```
-//! use octavo::{optimize, Mode};
+//! use octavo::{optimize, Mode, Options};
 //!
 //! let html = "<!DOCTYPE html><html><head><style>.a{color:red}.b{color:blue}</style>\
 //!             </head><body><p class=a>hi</body></html>";
-//! let out = optimize(html, Mode::Serve)?;
+//! let out = optimize(html, &Options::new(Mode::Serve))?;
 //! assert!(out.html.contains(".a{color:red}") && !out.html.contains(".b"));
 //! # Ok::<(), octavo::Error>(())
 //! ```
-//!
-//! To try several [`Mode`]s on one document, run [`simplify`] once and call
-//! [`Simplified::pack`] for each mode.
 
 mod ascii;
 mod cache;
@@ -29,8 +26,7 @@ mod css;
 mod data;
 mod doc;
 mod embed;
-#[doc = "Oracles for exact transformations."]
-pub mod exact;
+mod exact;
 mod fonts;
 mod html;
 mod images;
@@ -44,18 +40,10 @@ mod words;
 
 pub use check::Url;
 pub use embed::{Embedded, Loaded, Resources, embed_resources};
-pub use site::{
-    SiteChange, SiteError, SiteFile, SiteFileKind, SiteKind, SitePlan, SiteReport,
-    optimize_directory, plan_directory,
-};
+pub use site::{SiteChange, SiteError, SiteKind, SiteReport, optimize_directory};
 
 use doc::{Doc, Edit, Edits};
-use std::{
-    fmt,
-    num::{NonZeroU32, NonZeroUsize},
-    ops::Range,
-    str::FromStr,
-};
+use std::{fmt, num::NonZeroU32, ops::Range, str::FromStr};
 
 /// How aggressively a document is rewritten.
 ///
@@ -69,9 +57,9 @@ use std::{
 /// the input in every browser; see `docs/design/exact-level.md`.
 ///
 /// ```
-/// use octavo::{optimize, Mode};
+/// use octavo::{optimize, Mode, Options};
 ///
-/// let serve = optimize("<html><head></head><body></body></html>", Mode::Serve)?;
+/// let serve = optimize("<html><head></head><body></body></html>", &Options::new(Mode::Serve))?;
 /// # assert_eq!(serve.html, "<html><head></head><body></body></html>");
 /// # Ok::<(), octavo::Error>(())
 /// ```
@@ -126,248 +114,7 @@ impl FromStr for Mode {
     }
 }
 
-impl Mode {
-    #[must_use]
-    pub fn packaging(self) -> Packaging {
-        match self {
-            Mode::Exact | Mode::Serve => Packaging::Plain,
-            Mode::Portable => Packaging::Scripts,
-            Mode::Archive => Packaging::Packed,
-        }
-    }
-}
-
-impl From<Packaging> for Mode {
-    fn from(packaging: Packaging) -> Self {
-        match packaging {
-            Packaging::Plain => Mode::Serve,
-            Packaging::Scripts => Mode::Portable,
-            Packaging::Packed => Mode::Archive,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
-pub enum Packaging {
-    #[default]
-    Plain,
-    Scripts,
-    Packed,
-}
-
-impl fmt::Display for Packaging {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.pad(match self {
-            Packaging::Plain => "plain",
-            Packaging::Scripts => "scripts",
-            Packaging::Packed => "packed",
-        })
-    }
-}
-
-impl FromStr for Packaging {
-    type Err = String;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "plain" => Ok(Packaging::Plain),
-            "scripts" => Ok(Packaging::Scripts),
-            "packed" => Ok(Packaging::Packed),
-            other => Err(format!(
-                "unknown packaging '{other}', expected one of: plain, scripts, packed"
-            )),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
-pub enum Effort {
-    Fast,
-    #[default]
-    Balanced,
-    Maximum,
-}
-
-impl fmt::Display for Effort {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.pad(match self {
-            Effort::Fast => "fast",
-            Effort::Balanced => "balanced",
-            Effort::Maximum => "maximum",
-        })
-    }
-}
-
-impl FromStr for Effort {
-    type Err = String;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "fast" => Ok(Effort::Fast),
-            "balanced" => Ok(Effort::Balanced),
-            "maximum" => Ok(Effort::Maximum),
-            other => Err(format!(
-                "unknown effort '{other}', expected one of: fast, balanced, maximum"
-            )),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
-pub enum EvidenceClass {
-    Exact,
-    #[default]
-    Generic,
-    Quarto1,
-}
-
-impl fmt::Display for EvidenceClass {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.pad(match self {
-            EvidenceClass::Exact => "exact",
-            EvidenceClass::Generic => "generic",
-            EvidenceClass::Quarto1 => "quarto1",
-        })
-    }
-}
-
-impl FromStr for EvidenceClass {
-    type Err = String;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "exact" => Ok(EvidenceClass::Exact),
-            "generic" => Ok(EvidenceClass::Generic),
-            "quarto1" => Ok(EvidenceClass::Quarto1),
-            other => Err(format!(
-                "unknown evidence class '{other}', expected one of: exact, generic, quarto1"
-            )),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
-pub enum Rule {
-    QuartoDeadLibrary,
-    ScriptMinified,
-    StylesheetPruned,
-    PngRecompressed,
-    ImageReencoded,
-    FontKeptWhole,
-    PackResources,
-    StylesheetMinified,
-    DataUrlNormalized,
-    FontReencoded,
-    WebpConverted,
-    DefaultAttrStripped,
-    CssWhitespaceCollapsed,
-    CssValuesShortened,
-    CssRulesRemoved,
-    AttrQuotesNormalized,
-    FontSourceDeduplicated,
-}
-
-impl Rule {
-    #[must_use]
-    pub fn transform(self) -> Transform {
-        match self {
-            Rule::QuartoDeadLibrary => Transform::DeadLibrary,
-            Rule::ScriptMinified => Transform::MinifiedScript,
-            Rule::StylesheetPruned => Transform::PrunedStylesheet,
-            Rule::PngRecompressed => Transform::RecompressedPng,
-            Rule::ImageReencoded => Transform::ReencodedImage,
-            Rule::FontKeptWhole => Transform::FontKeptWhole,
-            Rule::PackResources => Transform::Packed,
-            Rule::StylesheetMinified => Transform::MinifiedStylesheet,
-            Rule::DataUrlNormalized => Transform::NormalizedDataUrl,
-            Rule::FontReencoded => Transform::ReencodedFont,
-            Rule::WebpConverted => Transform::ConvertedWebp,
-            Rule::DefaultAttrStripped => Transform::StrippedDefaultAttr,
-            Rule::CssWhitespaceCollapsed => Transform::CollapsedCssWhitespace,
-            Rule::CssValuesShortened => Transform::ShortenedCssValues,
-            Rule::CssRulesRemoved => Transform::RemovedCssRules,
-            Rule::AttrQuotesNormalized => Transform::NormalizedAttrQuotes,
-            Rule::FontSourceDeduplicated => Transform::DeduplicatedFontSource,
-        }
-    }
-
-    #[must_use]
-    pub fn evidence_class(self) -> EvidenceClass {
-        match self {
-            Rule::QuartoDeadLibrary => EvidenceClass::Quarto1,
-            Rule::ScriptMinified
-            | Rule::StylesheetPruned
-            | Rule::PngRecompressed
-            | Rule::ImageReencoded
-            | Rule::FontKeptWhole
-            | Rule::PackResources => EvidenceClass::Generic,
-            Rule::StylesheetMinified
-            | Rule::DataUrlNormalized
-            | Rule::FontReencoded
-            | Rule::WebpConverted
-            | Rule::DefaultAttrStripped
-            | Rule::CssWhitespaceCollapsed
-            | Rule::CssValuesShortened
-            | Rule::CssRulesRemoved
-            | Rule::AttrQuotesNormalized
-            | Rule::FontSourceDeduplicated => EvidenceClass::Exact,
-        }
-    }
-}
-
-impl From<Transform> for Rule {
-    fn from(transform: Transform) -> Self {
-        match transform {
-            Transform::DeadLibrary => Rule::QuartoDeadLibrary,
-            Transform::MinifiedScript => Rule::ScriptMinified,
-            Transform::PrunedStylesheet => Rule::StylesheetPruned,
-            Transform::RecompressedPng => Rule::PngRecompressed,
-            Transform::ReencodedImage => Rule::ImageReencoded,
-            Transform::FontKeptWhole => Rule::FontKeptWhole,
-            Transform::Packed => Rule::PackResources,
-            Transform::MinifiedStylesheet => Rule::StylesheetMinified,
-            Transform::NormalizedDataUrl => Rule::DataUrlNormalized,
-            Transform::ReencodedFont => Rule::FontReencoded,
-            Transform::ConvertedWebp => Rule::WebpConverted,
-            Transform::StrippedDefaultAttr => Rule::DefaultAttrStripped,
-            Transform::CollapsedCssWhitespace => Rule::CssWhitespaceCollapsed,
-            Transform::ShortenedCssValues => Rule::CssValuesShortened,
-            Transform::RemovedCssRules => Rule::CssRulesRemoved,
-            Transform::NormalizedAttrQuotes => Rule::AttrQuotesNormalized,
-            Transform::DeduplicatedFontSource => Rule::FontSourceDeduplicated,
-        }
-    }
-}
-
-impl fmt::Display for Rule {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.pad(match self {
-            Rule::QuartoDeadLibrary => "quarto-dead-library",
-            Rule::ScriptMinified => "script-minified",
-            Rule::StylesheetPruned => "stylesheet-pruned",
-            Rule::PngRecompressed => "png-recompressed",
-            Rule::ImageReencoded => "image-reencoded",
-            Rule::FontKeptWhole => "font-kept-whole",
-            Rule::PackResources => "pack-resources",
-            Rule::StylesheetMinified => "stylesheet-minified",
-            Rule::DataUrlNormalized => "data-url-normalized",
-            Rule::FontReencoded => "font-reencoded",
-            Rule::WebpConverted => "webp-converted",
-            Rule::DefaultAttrStripped => "default-attr-stripped",
-            Rule::CssWhitespaceCollapsed => "css-whitespace-collapsed",
-            Rule::CssValuesShortened => "css-values-shortened",
-            Rule::CssRulesRemoved => "css-rules-removed",
-            Rule::AttrQuotesNormalized => "attr-quotes-normalized",
-            Rule::FontSourceDeduplicated => "font-source-deduplicated",
-        })
-    }
-}
-
-/// Settings for [`simplify`].
+/// Settings for [`optimize`] and [`optimize_directory`].
 ///
 /// The default keeps images lossless, subsets text fonts to the characters
 /// the document uses (keeping hinted static fonts whole, because Chromium
@@ -375,14 +122,17 @@ impl fmt::Display for Rule {
 /// and keeps license notices.
 ///
 /// ```
-/// use octavo::{simplify, Options};
+/// use octavo::{Mode, Options};
 ///
-/// let options = Options::default();
+/// let options = Options::new(Mode::Serve);
+/// assert_eq!(Options::default().mode, Mode::Exact);
 /// assert!(options.images.is_none() && options.subset_text_fonts && !options.strip_licenses);
 /// ```
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct Options {
+    /// How aggressively the document is rewritten.
+    pub mode: Mode,
     /// Re-encode embedded PNG and JPEG images when that makes them smaller.
     /// `None` keeps them as they are, recompressed losslessly.
     pub images: Option<ImageEncoding>,
@@ -429,19 +179,7 @@ pub struct Options {
     pub cache_directory: Option<std::path::PathBuf>,
     /// How hard the compressors for fonts, PNG images and the packed blob
     /// work. It is independent of the [`Mode`].
-    pub compression: Compression,
-    pub packaging: Packaging,
-    pub effort: Effort,
-    pub evidence: EvidenceClass,
-    /// Restrict optimization to the transforms that are provably
-    /// semantics-preserving by construction, described in
-    /// `docs/design/exact-level.md`: canonical base64 payloads, lossless PNG
-    /// recompression and guarded lossless WebP, whole-font WOFF2
-    /// re-encoding, and CSS comment, whitespace, number and duplicate
-    /// removal under pinned rules. Nothing is pruned, subsetted, re-encoded
-    /// lossily, packed or otherwise rewritten outside those rules, and the
-    /// output is deterministic. `false` runs the heuristic stages.
-    pub exact: bool,
+    pub tuning: Tuning,
 }
 
 impl Options {
@@ -449,67 +187,50 @@ impl Options {
     /// [`Options::image_memory`] is `None`: 2.5 GiB, which fits one 81
     /// megapixel image at a time.
     pub const DEFAULT_IMAGE_MEMORY: u64 = 2_684_354_560;
-}
 
-impl Default for Options {
-    fn default() -> Self {
+    /// The default settings for `mode`.
+    #[must_use]
+    pub fn new(mode: Mode) -> Self {
         Self {
+            mode,
             images: None,
             subset_text_fonts: true,
             strip_licenses: false,
             keep_png: false,
             image_memory: None,
             cache_directory: None,
-            compression: Compression::default(),
-            packaging: Packaging::default(),
-            effort: Effort::default(),
-            evidence: EvidenceClass::Quarto1,
-            exact: false,
+            tuning: Tuning::BALANCED,
+        }
+    }
+
+    pub(crate) fn webp_memory(&self) -> Option<u64> {
+        (!self.keep_png).then(|| self.image_memory.unwrap_or(Self::DEFAULT_IMAGE_MEMORY))
+    }
+
+    pub(crate) fn licenses(&self) -> Licenses {
+        if self.strip_licenses {
+            Licenses::Strip
+        } else {
+            Licenses::Keep
         }
     }
 }
 
-/// How much time to spend compressing.
-///
-/// ```
-/// use octavo::{Compression, Tuning};
-///
-/// assert_eq!(Compression::default(), Compression::Balanced);
-/// assert!(Compression::Maximum.tuning().woff2_quality > Compression::Balanced.tuning().woff2_quality);
-/// let mut tuning = Tuning::BALANCED;
-/// tuning.png_preset = Some(0);
-/// let custom = Compression::Custom(tuning);
-/// assert_eq!(custom.tuning().png_preset, Some(0));
-/// ```
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum Compression {
-    /// A good balance: output a few percent larger than the smallest
-    /// possible, in a fraction of the time.
-    #[default]
-    Balanced,
-    /// The slowest, strongest settings everywhere, whatever they cost in
-    /// time. The output is usually a little smaller and takes several times
-    /// as long, so use it only when every byte matters.
-    Maximum,
-    /// Your own settings.
-    Custom(Tuning),
-}
-
-impl Compression {
-    /// The settings this choice stands for.
-    #[must_use]
-    pub fn tuning(self) -> Tuning {
-        match self {
-            Compression::Balanced => Tuning::BALANCED,
-            Compression::Maximum => Tuning::MAXIMUM,
-            Compression::Custom(tuning) => tuning,
-        }
+impl Default for Options {
+    fn default() -> Self {
+        Self::new(Mode::default())
     }
 }
 
-/// The compressor settings behind a [`Compression`]. Values above a
-/// setting's range count as its maximum.
+/// How hard the compressors work. Values above a setting's range count as
+/// its maximum.
+///
+/// ```
+/// use octavo::Tuning;
+///
+/// assert_eq!(Tuning::default(), Tuning::BALANCED);
+/// assert!(Tuning::MAXIMUM.woff2_quality > Tuning::BALANCED.woff2_quality);
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Tuning {
@@ -535,18 +256,27 @@ impl Tuning {
     /// percent of 7 in about half a second less.
     pub const DEFAULT_BROTLI_QUALITY: u8 = 6;
 
-    /// What [`Compression::Balanced`] uses.
+    /// A good balance: output a few percent larger than the smallest
+    /// possible, in a fraction of the time.
     pub const BALANCED: Tuning = Tuning {
         woff2_quality: 9,
         png_preset: None,
         brotli_quality: None,
     };
-    /// What [`Compression::Maximum`] uses.
+    /// The slowest, strongest settings everywhere. The output is usually a
+    /// little smaller and takes several times as long, so use it only when
+    /// every byte matters.
     pub const MAXIMUM: Tuning = Tuning {
         woff2_quality: 11,
         png_preset: Some(6),
         brotli_quality: Some(11),
     };
+}
+
+impl Default for Tuning {
+    fn default() -> Self {
+        Self::BALANCED
+    }
 }
 
 /// The quality of a re-encoded image.
@@ -743,92 +473,12 @@ impl fmt::Display for Transform {
     }
 }
 
-/// A bundled Quarto library, named by the global it defined.
-///
-/// ```
-/// use octavo::{Library, Target};
-///
-/// assert_eq!(Target::Library(Library::Clipboard).to_string(), "ClipboardJS");
-/// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
-pub enum Library {
-    /// `tippy.js`, bundled with Quarto to power footnote, citation and
-    /// cross-reference popups.
-    Tippy,
-    /// `Bootstrap` v5, the CSS framework behind every themed document.
-    Bootstrap,
-    /// `@popperjs/core`, the positioning engine behind Tippy.
-    Popper,
-    /// `clipboard.js` v2, bundled for the copy-code buttons.
-    Clipboard,
-    /// `AnchorJS`, bundled for the heading anchor links.
-    Anchor,
-}
-
-impl Library {
-    /// The name of the global the library defines, as written in the bundled
-    /// source.
-    ///
-    /// ```
-    /// use octavo::Library;
-    ///
-    /// assert_eq!(Library::Clipboard.name(), "ClipboardJS");
-    /// ```
-    #[must_use]
-    pub fn name(self) -> &'static str {
-        match self {
-            Library::Tippy => "tippy",
-            Library::Bootstrap => "bootstrap",
-            Library::Popper => "Popper",
-            Library::Clipboard => "ClipboardJS",
-            Library::Anchor => "AnchorJS",
-        }
-    }
-}
-
-impl fmt::Display for Library {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.pad(self.name())
-    }
-}
-
-/// What a transformation changed.
-///
-/// ```
-/// use octavo::Target;
-/// use std::num::NonZeroUsize;
-///
-/// assert_eq!(Target::Resources(NonZeroUsize::new(3).expect("non-zero")).to_string(), "3 resources");
-/// ```
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum Target {
-    /// A bundled library, named by the global it defined.
-    Library(Library),
-    /// A resource of the document, named by its `id` or by its element name.
-    Resource(String),
-    /// Resources compressed into one blob.
-    Resources(NonZeroUsize),
-}
-
-impl fmt::Display for Target {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Target::Library(library) => library.fmt(f),
-            Target::Resource(name) => f.pad(name),
-            Target::Resources(count) => write!(f, "{} resources", count.get()),
-        }
-    }
-}
-
 /// One transformation and the bytes it saved.
 ///
 /// ```
-/// use octavo::optimize;
-/// use octavo::Mode;
+/// use octavo::{optimize, Mode, Options};
 ///
-/// let out = optimize("<html><head></head><body></body></html>", Mode::Serve)?;
+/// let out = optimize("<html><head></head><body></body></html>", &Options::new(Mode::Serve))?;
 /// assert!(out.applied.iter().all(|step| step.after <= step.before));
 /// # Ok::<(), octavo::Error>(())
 /// ```
@@ -837,42 +487,23 @@ impl fmt::Display for Target {
 pub struct Applied {
     /// What kind of change this was.
     pub transform: Transform,
-    /// What it changed.
-    pub target: Target,
+    /// What it changed: the `id` or element name of a resource, the global
+    /// of a removed library, or how many resources were packed.
+    pub target: String,
     /// Size before, in bytes.
     pub before: usize,
     /// Size after, in bytes.
     pub after: usize,
-    pub rule: Rule,
-    pub evidence: EvidenceClass,
-}
-
-/// One edit the engine rejected because another edit claimed the same bytes.
-///
-/// Skipped edits are not applied and their sizes do not contribute to the
-/// byte accounting: the `after` minus `before` deltas of the [`Applied`]
-/// entries sum to the difference between the output and input sizes.
-#[derive(Clone, Debug)]
-#[non_exhaustive]
-pub struct Skipped {
-    /// The transformation that lost.
-    pub transform: Transform,
-    /// What it would have changed.
-    pub target: Target,
-    /// The transformation whose edit kept the contested bytes.
-    pub winner: Transform,
-    pub rule: Rule,
-    pub evidence: EvidenceClass,
 }
 
 /// Something worth knowing about a document that does not stop optimization.
 ///
 /// ```
-/// use octavo::{optimize, Mode, Warning};
+/// use octavo::{optimize, Mode, Warning, Options};
 ///
 /// let remote = "<!DOCTYPE html><html><head>\
 ///     <script src=\"https://cdn.example.com/lib.js\"></script></head><body></body></html>";
-/// let out = optimize(remote, Mode::Serve)?;
+/// let out = optimize(remote, &Options::new(Mode::Serve))?;
 /// assert!(out.warnings.iter().any(|warning| matches!(warning, Warning::RemoteResource(_))));
 /// # Ok::<(), octavo::Error>(())
 /// ```
@@ -885,7 +516,7 @@ pub enum Warning {
     #[doc = "An exact transformation was rejected by its oracle."]
     OracleRejected {
         transform: Transform,
-        target: Target,
+        target: String,
     },
 }
 
@@ -908,10 +539,10 @@ impl fmt::Display for Warning {
 /// An optimized document and what happened to it.
 ///
 /// ```
-/// use octavo::{optimize, Mode};
+/// use octavo::{optimize, Mode, Options};
 ///
 /// let html = "<!DOCTYPE html><html><head></head><body><p>hi</p></body></html>";
-/// let out = optimize(html, Mode::Serve)?;
+/// let out = optimize(html, &Options::new(Mode::Serve))?;
 /// assert!(out.applied.is_empty());
 /// # Ok::<(), octavo::Error>(())
 /// ```
@@ -920,14 +551,9 @@ impl fmt::Display for Warning {
 pub struct Output {
     /// The optimized HTML.
     pub html: String,
-    /// Every transformation applied, in order.
+    /// Every transformation applied, in order. The `after` minus `before`
+    /// deltas sum to `html.len()` minus the input length.
     pub applied: Vec<Applied>,
-    /// Every edit rejected because another edit claimed the same bytes, with
-    /// the transform that lost and the one that won.
-    ///
-    /// The `after` minus `before` deltas of `applied` sum to `html.len()`
-    /// minus the input length; skipped edits change nothing.
-    pub skipped: Vec<Skipped>,
     /// Things worth knowing about the input, such as resources it loads from
     /// the network and therefore cannot work without one.
     pub warnings: Vec<Warning>,
@@ -936,9 +562,9 @@ pub struct Output {
 /// Why a document cannot be optimized.
 ///
 /// ```
-/// use octavo::{optimize, Error, Mode};
+/// use octavo::{optimize, Error, Mode, Options};
 ///
-/// assert_eq!(optimize("just some words", Mode::Serve).unwrap_err(), Error::NotHtml);
+/// assert_eq!(optimize("just some words", &Options::new(Mode::Serve)).unwrap_err(), Error::NotHtml);
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -981,63 +607,24 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Whether `src` links no local file, which is what [`optimize`] and
-/// [`simplify`] require. A document that fails this check can be passed
-/// through [`embed_resources`] first.
-///
-/// ```
-/// use octavo::is_self_contained;
-///
-/// assert!(is_self_contained("<html><head><style>a{}</style></head></html>"));
-/// assert!(!is_self_contained("<html><head><script src=\"app.js\"></script></head></html>"));
-/// ```
-#[must_use]
-pub fn is_self_contained(src: &str) -> bool {
-    check::links(&Doc::new(src)).is_self_contained()
-}
-
-/// Optimizes `src` in the given mode with the default [`Options`].
+/// Optimizes one self-contained document.
 ///
 /// # Errors
 ///
-/// Fails if `src` is not an HTML document or is not self-contained.
+/// Fails if `src` is not an HTML document or is not self-contained. A
+/// document that links local files can be passed through
+/// [`embed_resources`] first.
 ///
 /// ```
-/// use octavo::{optimize, Mode};
+/// use octavo::{optimize, Mode, Options};
 ///
 /// let html = "<!DOCTYPE html><html><head><style>.a{color:red}.b{color:blue}</style>\
 ///             </head><body><p class=a>hi</p></body></html>";
-/// let out = optimize(html, Mode::Serve)?;
+/// let out = optimize(html, &Options::new(Mode::Serve))?;
 /// assert!(out.html.contains(".a{color:red}") && !out.html.contains(".b"));
 /// # Ok::<(), octavo::Error>(())
 /// ```
-pub fn optimize(src: &str, mode: Mode) -> Result<Output, Error> {
-    let options = Options {
-        exact: mode == Mode::Exact,
-        ..Options::default()
-    };
-    Ok(simplify(src, options)?.pack(mode))
-}
-
-/// Runs the stages that do not depend on a [`Mode`].
-///
-/// Call [`Simplified::pack`] on the result for each mode to try.
-///
-/// # Errors
-///
-/// Fails if `src` is not an HTML document or is not self-contained.
-///
-/// ```
-/// use octavo::{simplify, Mode, Options};
-///
-/// let simplified = simplify("<html><head></head><body></body></html>", Options::default())?;
-/// for mode in [Mode::Serve, Mode::Portable, Mode::Archive] {
-///     let out = simplified.pack(mode);
-///     println!("{mode}: {} bytes", out.html.len());
-/// }
-/// # Ok::<(), octavo::Error>(())
-/// ```
-pub fn simplify(src: &str, options: Options) -> Result<Simplified, Error> {
+pub fn optimize(src: &str, options: &Options) -> Result<Output, Error> {
     let doc = Doc::new(src);
     if !check::is_html(&doc) {
         return Err(Error::NotHtml);
@@ -1046,62 +633,18 @@ pub fn simplify(src: &str, options: Options) -> Result<Simplified, Error> {
     if !links.is_self_contained() {
         return Err(Error::NotSelfContained(links.local().cloned().collect()));
     }
-    let licenses = if options.strip_licenses {
-        Licenses::Strip
-    } else {
-        Licenses::Keep
-    };
-    let tuning = options.compression.tuning();
-    let mut exact_warnings = Vec::new();
-    let (images, (removals, scripts, styles, kept_whole)) = if options.exact {
-        let (edits, warnings) = exact::stage(&doc, &options);
-        exact_warnings = warnings;
-        (Vec::new(), (Vec::new(), Vec::new(), edits, Vec::new()))
-    } else {
-        let (images, (removals, scripts, styles, kept_whole)) = rayon::join(
-            || {
-                images::stage(
-                    &doc,
-                    options.images,
-                    tuning,
-                    (!options.keep_png).then(|| {
-                        options
-                            .image_memory
-                            .unwrap_or(Options::DEFAULT_IMAGE_MEMORY)
-                    }),
-                    false,
-                )
-            },
-            || {
-                let (markup, parts) = rayon::join(|| doc.markup(), || doc.word_parts());
-                let removals = quarto::stage(&doc, &markup);
-                let removed: Vec<Range<usize>> =
-                    removals.iter().map(|edit| edit.span.clone()).collect();
-                let (scripts, (styles, kept_whole)) = rayon::join(
-                    || js::stage(&doc, &removed, licenses),
-                    || {
-                        let words = doc.words(markup, parts, &removed);
-                        css::stage(
-                            &doc,
-                            &words,
-                            options.subset_text_fonts,
-                            licenses,
-                            options.cache_directory.as_deref(),
-                            options.compression.tuning(),
-                        )
-                    },
-                );
-                (removals, scripts, styles, kept_whole)
-            },
-        );
-        (images, (removals, scripts, styles, kept_whole))
-    };
-    let edits: Vec<Edit> = removals
-        .into_iter()
-        .chain(scripts)
-        .chain(styles)
-        .chain(images)
+    let mut warnings: Vec<Warning> = links
+        .remote()
+        .cloned()
+        .map(Warning::RemoteResource)
         .collect();
+    let (edits, kept_whole) = if options.mode == Mode::Exact {
+        let (edits, rejected) = exact::stage(&doc, options);
+        warnings.extend(rejected);
+        (edits, Vec::new())
+    } else {
+        heuristic_edits(&doc, options)
+    };
     let edits = Edits::new(edits);
     let mut applied: Vec<Applied> = edits
         .kept()
@@ -1111,209 +654,71 @@ pub fn simplify(src: &str, options: Options) -> Result<Simplified, Error> {
             target: edit.target.clone(),
             before: edit.span.len(),
             after: edit.text.len(),
-            rule: edit.rule,
-            evidence: edit.rule.evidence_class(),
         })
         .collect();
     applied.extend(kept_whole.into_iter().map(|(family, bytes)| Applied {
         transform: Transform::FontKeptWhole,
-        target: Target::Resource(family),
+        target: family,
         before: bytes,
         after: bytes,
-        rule: Rule::FontKeptWhole,
-        evidence: EvidenceClass::Generic,
     }));
-    let skipped: Vec<Skipped> = edits
-        .skipped()
-        .iter()
-        .map(|edit| Skipped {
-            transform: edit.transform,
-            target: edit.target.clone(),
-            winner: edit.winner,
-            rule: edit.rule,
-            evidence: edit.rule.evidence_class(),
-        })
-        .collect();
-    let html = edits.apply(src);
-    Ok(Simplified {
+    let mut html = edits.apply(src);
+    if matches!(options.mode, Mode::Portable | Mode::Archive)
+        && let Some(packed) = pack::run(&html, options.mode, options.tuning)
+            .filter(|packed| packed.html.len() < html.len())
+    {
+        applied.push(Applied {
+            transform: Transform::Packed,
+            target: format!("{} resources", packed.blobs),
+            before: html.len(),
+            after: packed.html.len(),
+        });
+        html = packed.html;
+    }
+    Ok(Output {
         html,
-        original: src.to_string(),
-        exact: options.exact,
-        compression: options.compression,
         applied,
-        skipped,
-        warnings: links
-            .remote()
-            .cloned()
-            .map(Warning::RemoteResource)
-            .chain(exact_warnings)
-            .collect(),
+        warnings,
     })
 }
 
-/// A document after the stages that do not depend on a [`Mode`].
-///
-/// Packing is the only step left, and it is the expensive one, so it is kept
-/// separate: try several modes on one `Simplified` without redoing the rest.
-///
-/// ```
-/// use octavo::{simplify, Mode, Options};
-///
-/// let simplified = simplify("<html><head></head><body></body></html>", Options::default())?;
-/// assert_eq!(simplified.warnings().len(), 0);
-/// let out = simplified.pack(Mode::Portable);
-/// # assert_eq!(out.html, "<html><head></head><body></body></html>");
-/// # Ok::<(), octavo::Error>(())
-/// ```
-#[derive(Clone, Debug)]
-#[non_exhaustive]
-pub struct Simplified {
-    html: String,
-    original: String,
-    exact: bool,
-    applied: Vec<Applied>,
-    skipped: Vec<Skipped>,
-    warnings: Vec<Warning>,
-    compression: Compression,
-}
-
-impl Simplified {
-    /// Things worth knowing about the input, such as resources it loads from
-    /// the network. The same list appears on every [`Output`].
-    ///
-    /// ```
-    /// use octavo::{simplify, Options};
-    ///
-    /// let simplified = simplify("<html><head></head><body></body></html>", Options::default())?;
-    /// assert!(simplified.warnings().is_empty());
-    /// # Ok::<(), octavo::Error>(())
-    /// ```
-    #[must_use]
-    pub fn warnings(&self) -> &[Warning] {
-        &self.warnings
-    }
-
-    /// The edits that were rejected because another edit claimed the same
-    /// bytes. Each names the transform that lost and the one that won.
-    ///
-    /// ```
-    /// use octavo::{simplify, Options};
-    ///
-    /// let simplified = simplify("<html><head></head><body></body></html>", Options::default())?;
-    /// assert!(simplified.skipped().is_empty());
-    /// # Ok::<(), octavo::Error>(())
-    /// ```
-    #[must_use]
-    pub fn skipped(&self) -> &[Skipped] {
-        &self.skipped
-    }
-
-    /// Produces the final document for `mode`, keeping the unpacked document
-    /// when packing would not make it smaller.
-    ///
-    /// ```
-    /// use octavo::{simplify, Mode, Options};
-    ///
-    /// let simplified = simplify("<html><head></head><body></body></html>", Options::default())?;
-    /// let out = simplified.pack(Mode::Archive);
-    /// assert_eq!(out.html, "<html><head></head><body></body></html>");
-    /// # Ok::<(), octavo::Error>(())
-    /// ```
-    #[must_use]
-    pub fn pack(&self, mode: Mode) -> Output {
-        if mode == Mode::Exact && !self.exact {
-            return Output {
-                html: self.original.clone(),
-                applied: Vec::new(),
-                skipped: Vec::new(),
-                warnings: self.warnings.clone(),
-            };
-        }
-        let unpacked = || Output {
-            html: self.html.clone(),
-            applied: self.applied.clone(),
-            skipped: self.skipped.clone(),
-            warnings: self.warnings.clone(),
-        };
-        if matches!(mode, Mode::Serve | Mode::Exact) {
-            return unpacked();
-        }
-        let Some(packed) = pack::run(&self.html, mode, self.compression.tuning())
-            .filter(|p| p.html.len() < self.html.len())
-        else {
-            return unpacked();
-        };
-        let mut applied = self.applied.clone();
-        applied.push(Applied {
-            transform: Transform::Packed,
-            target: Target::Resources(packed.blobs),
-            before: self.html.len(),
-            after: packed.html.len(),
-            rule: Rule::PackResources,
-            evidence: EvidenceClass::Generic,
-        });
-        Output {
-            html: packed.html,
-            applied,
-            skipped: self.skipped.clone(),
-            warnings: self.warnings.clone(),
-        }
-    }
-
-    /// Produces the final document for `mode`, but only if `accept` approves
-    /// it. A rejected result is replaced by the next safer mode (`Archive`,
-    /// then `Portable`, then `Serve`), and `None` means every mode was
-    /// rejected, so the caller should keep the original. `accept` sees each
-    /// candidate with the mode that produced it, and the mode returned is the
-    /// one that was accepted.
-    ///
-    /// Use it to put your own check, such as a browser comparison, between
-    /// Octavo and the file it writes.
-    ///
-    /// ```
-    /// use octavo::{simplify, Mode, Options};
-    ///
-    /// let simplified = simplify("<html><head></head><body></body></html>", Options::default())?;
-    /// let mut tried = Vec::new();
-    /// let accepted = simplified.pack_checked(Mode::Archive, |mode, _| {
-    ///     tried.push(mode);
-    ///     mode == Mode::Serve
-    /// });
-    /// assert_eq!(tried, [Mode::Archive, Mode::Portable, Mode::Serve]);
-    /// assert_eq!(accepted.map(|(mode, _)| mode), Some(Mode::Serve));
-    /// # Ok::<(), octavo::Error>(())
-    /// ```
-    pub fn pack_checked(
-        &self,
-        mode: Mode,
-        mut accept: impl FnMut(Mode, &Output) -> bool,
-    ) -> Option<(Mode, Output)> {
-        let ladder: &[Mode] = match mode {
-            Mode::Archive => &[Mode::Archive, Mode::Portable, Mode::Serve],
-            Mode::Portable => &[Mode::Portable, Mode::Serve],
-            Mode::Serve => &[Mode::Serve],
-            Mode::Exact => &[Mode::Exact],
-        };
-        ladder.iter().find_map(|&step| {
-            let candidate = self.pack(step);
-            accept(step, &candidate).then_some((step, candidate))
-        })
-    }
-
-    #[must_use]
-    pub fn package(&self, packaging: Packaging) -> Output {
-        self.pack(Mode::from(packaging))
-    }
-
-    pub fn package_checked(
-        &self,
-        packaging: Packaging,
-        mut accept: impl FnMut(Packaging, &Output) -> bool,
-    ) -> Option<(Packaging, Output)> {
-        let mode = Mode::from(packaging);
-        self.pack_checked(mode, |m, out| accept(m.packaging(), out))
-            .map(|(m, out)| (m.packaging(), out))
-    }
+fn heuristic_edits(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<(String, usize)>) {
+    let licenses = options.licenses();
+    let (images, (mut edits, kept_whole)) = rayon::join(
+        || {
+            images::stage(
+                doc,
+                options.images,
+                options.tuning,
+                options.webp_memory(),
+                false,
+            )
+        },
+        || {
+            let (markup, parts) = rayon::join(|| doc.markup(), || doc.word_parts());
+            let mut edits = quarto::stage(doc, &markup);
+            let removed: Vec<Range<usize>> = edits.iter().map(|edit| edit.span.clone()).collect();
+            let (scripts, (styles, kept_whole)) = rayon::join(
+                || js::stage(doc, &removed, licenses),
+                || {
+                    let words = doc.words(markup, parts, &removed);
+                    css::stage(
+                        doc,
+                        &words,
+                        options.subset_text_fonts,
+                        licenses,
+                        options.cache_directory.as_deref(),
+                        options.tuning,
+                    )
+                },
+            );
+            edits.extend(scripts);
+            edits.extend(styles);
+            (edits, kept_whole)
+        },
+    );
+    edits.extend(images);
+    (edits, kept_whole)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

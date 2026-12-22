@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use octavo::{Mode, Options, Output, Simplified, optimize, simplify};
+use octavo::{Mode, Options, Output, optimize};
 
 pub fn page(head: &str, body: &str) -> String {
     format!("<!DOCTYPE html><html><head>{head}</head><body>{body}</body></html>")
@@ -15,11 +15,11 @@ pub fn archive(src: &str) -> String {
 }
 
 pub fn optimized(src: &str, mode: Mode) -> Output {
-    optimize(src, mode).expect("a supported document")
+    optimized_with(src, &Options::new(mode))
 }
 
-pub fn simplified(src: &str, options: Options) -> Simplified {
-    simplify(src, options).expect("a supported document")
+pub fn optimized_with(src: &str, options: &Options) -> Output {
+    optimize(src, options).expect("a supported document")
 }
 
 pub fn busy_script(prefix: &str) -> String {

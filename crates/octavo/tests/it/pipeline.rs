@@ -1,6 +1,5 @@
-use crate::common::{busy_script, optimized, page, serve, simplified};
-use octavo::{Mode, Options, Target, Transform};
-use std::num::NonZeroUsize;
+use crate::common::{optimized, page, serve};
+use octavo::{Mode, Transform};
 
 #[test]
 fn unreachable_rules_are_removed_and_reachable_kept() {
@@ -89,8 +88,11 @@ fn identical_resources_share_one_blob() {
         .collect();
     let tag = format!("<script>{script}</script>");
     let out = optimized(&page(&format!("{tag}{tag}{tag}"), "<p>"), Mode::Archive);
-    assert!(out.applied.iter().any(|a| a.transform == Transform::Packed
-        && a.target == Target::Resources(NonZeroUsize::new(1).expect("non-zero"))));
+    assert!(
+        out.applied
+            .iter()
+            .any(|a| a.transform == Transform::Packed && a.target == "1 resources")
+    );
 }
 
 #[test]
@@ -202,81 +204,6 @@ fn code_annotations_keep_tippy_and_popper() {
     )
     .html;
     assert!(out.contains("t=1"));
-}
-
-fn packable() -> String {
-    page(
-        &format!("<script>{}</script>", busy_script("a")),
-        "<p>x</p>",
-    )
-}
-
-#[test]
-fn an_accepted_first_choice_is_returned_untouched() {
-    let simplified = simplified(&packable(), Options::default());
-    let mut tried = Vec::new();
-    let (mode, output) = simplified
-        .pack_checked(Mode::Archive, |mode, _| {
-            tried.push(mode);
-            true
-        })
-        .expect("accepted");
-    assert_eq!((mode, tried), (Mode::Archive, vec![Mode::Archive]));
-    assert_eq!(output.html, simplified.pack(Mode::Archive).html);
-}
-
-#[test]
-fn a_rejected_mode_steps_down_one_level_at_a_time() {
-    let simplified = simplified(&packable(), Options::default());
-    let mut tried = Vec::new();
-    let (mode, output) = simplified
-        .pack_checked(Mode::Archive, |mode, _| {
-            tried.push(mode);
-            mode == Mode::Portable
-        })
-        .expect("portable accepted");
-    assert_eq!(tried, [Mode::Archive, Mode::Portable]);
-    assert_eq!(mode, Mode::Portable);
-    assert_eq!(output.html, simplified.pack(Mode::Portable).html);
-}
-
-#[test]
-fn rejecting_every_mode_returns_nothing_after_trying_each_once() {
-    let simplified = simplified(&packable(), Options::default());
-    let mut tried = Vec::new();
-    let result = simplified.pack_checked(Mode::Archive, |mode, _| {
-        tried.push(mode);
-        false
-    });
-    assert!(result.is_none());
-    assert_eq!(tried, [Mode::Archive, Mode::Portable, Mode::Serve]);
-}
-
-#[test]
-fn modes_riskier_than_the_requested_one_are_never_tried() {
-    let simplified = simplified(&packable(), Options::default());
-    for (start, expected) in [
-        (Mode::Portable, vec![Mode::Portable, Mode::Serve]),
-        (Mode::Serve, vec![Mode::Serve]),
-    ] {
-        let mut tried = Vec::new();
-        let _ = simplified.pack_checked(start, |mode, _| {
-            tried.push(mode);
-            false
-        });
-        assert_eq!(tried, expected);
-    }
-}
-
-#[test]
-fn the_check_sees_the_document_that_would_be_written() {
-    let simplified = simplified(&packable(), Options::default());
-    let mut seen = None;
-    let _ = simplified.pack_checked(Mode::Archive, |_, output| {
-        seen = Some(output.html.clone());
-        true
-    });
-    assert_eq!(seen.expect("checked"), simplified.pack(Mode::Archive).html);
 }
 
 #[test]

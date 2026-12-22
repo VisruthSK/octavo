@@ -1,8 +1,5 @@
 use image::{ColorType, ImageEncoder, codecs::png};
-use octavo::{
-    ImageEncoding, ImageFormat, Options, SiteError, SiteFileKind, SiteKind, optimize_directory,
-    plan_directory,
-};
+use octavo::{ImageEncoding, ImageFormat, Mode, Options, SiteError, SiteKind, optimize_directory};
 use skrifa::{FontRef, MetadataProvider};
 use std::{
     fs,
@@ -332,17 +329,14 @@ fn font_site(site: &Scratch) {
 }
 
 fn subset_options() -> Options {
-    let mut options = Options::default();
+    let mut options = Options::new(Mode::Serve);
     options.subset_text_fonts = true;
     options
 }
 
 fn publish(site: &Scratch, options: &Options) -> Scratch {
     let out = Scratch::new();
-    plan_directory(site.path(), options)
-        .unwrap()
-        .write(out.path())
-        .unwrap();
+    optimize_directory(site.path(), out.path(), options).unwrap();
     out
 }
 
@@ -355,7 +349,7 @@ fn a_subset_keeps_the_text_that_only_search_json_shows() {
     let without = publish(&site, &options);
     site.write("search.json", r#"{ "entries": [ { "title": "Ω" } ] }"#);
     let with = publish(&site, &options);
-    let whole = publish(&site, &Options::default());
+    let whole = publish(&site, &Options::new(Mode::Serve));
     let plain = whole.bytes("fonts/t.woff2");
     let kept = without.bytes("fonts/t.woff2");
     let found = with.bytes("fonts/t.woff2");
@@ -371,12 +365,13 @@ fn an_unreadable_json_file_keeps_text_fonts_whole() {
     font_site(&site);
     site.write("search.json", r#"{ "entries": [ { "title": "Ω" } ] }"#);
     fs::write(site.path().join("bad.json"), [0xFF, 0xFE]).unwrap();
-    let whole = publish(&site, &Options::default());
+    let whole = publish(&site, &Options::new(Mode::Serve));
     let subset = publish(&site, &subset_options());
     assert_eq!(subset.bytes("fonts/t.woff2"), whole.bytes("fonts/t.woff2"));
-    let plan = plan_directory(site.path(), &subset_options()).unwrap();
+    let out = Scratch::new();
+    let report = optimize_directory(site.path(), out.path(), &subset_options()).unwrap();
     assert!(
-        plan.report()
+        report
             .warnings
             .iter()
             .any(|warning| warning.contains("bad.json"))
@@ -395,12 +390,13 @@ fn an_unreadable_script_keeps_text_fonts_whole() {
         ),
     );
     fs::write(site.path().join("app.js"), [0xFF, 0xFE]).unwrap();
-    let whole = publish(&site, &Options::default());
+    let whole = publish(&site, &Options::new(Mode::Serve));
     let subset = publish(&site, &subset_options());
     assert_eq!(subset.bytes("fonts/t.woff2"), whole.bytes("fonts/t.woff2"));
-    let plan = plan_directory(site.path(), &subset_options()).unwrap();
+    let out = Scratch::new();
+    let report = optimize_directory(site.path(), out.path(), &subset_options()).unwrap();
     assert!(
-        plan.report()
+        report
             .warnings
             .iter()
             .any(|warning| warning.contains("app.js"))
@@ -409,12 +405,12 @@ fn an_unreadable_script_keeps_text_fonts_whole() {
 
 fn run(site: &Scratch) -> (Scratch, octavo::SiteReport) {
     let out = Scratch::new();
-    let report = optimize_directory(site.path(), out.path(), &Options::default()).unwrap();
+    let report = optimize_directory(site.path(), out.path(), &Options::new(Mode::Serve)).unwrap();
     (out, report)
 }
 
 fn lossy_options() -> Options {
-    let mut options = Options::default();
+    let mut options = Options::new(Mode::Serve);
     options.images = Some(ImageEncoding::new(ImageFormat::Webp));
     options
 }
@@ -811,7 +807,7 @@ fn in_place_rewrites_the_directory_and_leaves_no_temporary_file() {
         ),
     );
     let before = site.read("style.css");
-    optimize_directory(site.path(), site.path(), &Options::default()).unwrap();
+    optimize_directory(site.path(), site.path(), &Options::new(Mode::Serve)).unwrap();
     assert!(site.read("style.css").len() < before.len());
     assert!(leftovers(site.path()).is_empty());
 }
@@ -821,7 +817,7 @@ fn an_output_that_overlaps_the_input_is_refused() {
     let site = Scratch::new();
     site.write("index.html", page("", "<p>x</p>"));
     let inside = site.path().join("copy");
-    let error = optimize_directory(site.path(), &inside, &Options::default()).unwrap_err();
+    let error = optimize_directory(site.path(), &inside, &Options::new(Mode::Serve)).unwrap_err();
     assert!(matches!(error, SiteError::OverlappingPaths { .. }));
 }
 
@@ -831,7 +827,7 @@ fn an_input_that_is_a_file_is_refused() {
     site.write("index.html", page("", "<p>x</p>"));
     let file = site.path().join("index.html");
     let out = Scratch::new();
-    let error = optimize_directory(&file, out.path(), &Options::default()).unwrap_err();
+    let error = optimize_directory(&file, out.path(), &Options::new(Mode::Serve)).unwrap_err();
     assert!(matches!(error, SiteError::NotADirectory(_)));
 }
 
@@ -856,73 +852,13 @@ fn a_stylesheet_that_a_stylesheet_imports_is_followed() {
 }
 
 #[test]
-fn a_plan_writes_nothing() {
-    let case = Case::new();
-    let input = site_in(case.path());
-    let before = tree(&input);
-    let plan = plan_directory(&input, &Options::default()).unwrap();
-    assert_eq!(tree(&input), before);
-    assert!(!case.output().exists());
-    assert!(leftovers(&case.output()).is_empty());
-    assert_eq!(plan.files().len(), 3);
-    assert_eq!(plan.report().files, 3);
-    assert_eq!(plan.report().pages, 1);
-}
-
-#[test]
-fn a_plan_knows_every_output_file() {
-    let case = Case::new();
-    let input = site_in(case.path());
-    let plan = plan_directory(&input, &Options::default()).unwrap();
-    let kinds: Vec<_> = plan
-        .files()
-        .iter()
-        .map(|file| (file.path.clone(), file.kind))
-        .collect();
-    assert_eq!(
-        kinds,
-        [
-            (PathBuf::from("data.json"), SiteFileKind::Other),
-            (PathBuf::from("index.html"), SiteFileKind::Page),
-            (PathBuf::from("style.css"), SiteFileKind::Stylesheet),
-        ]
-    );
-    let page = plan
-        .files()
-        .iter()
-        .find(|file| file.path.ends_with("index.html"))
-        .unwrap();
-    assert_eq!(
-        page.size,
-        fs::metadata(input.join("index.html")).unwrap().len() + "?v=00000000".len() as u64
-    );
-}
-
-#[test]
 fn the_staging_directory_is_gone_after_a_successful_write() {
     let case = Case::new();
     let input = site_in(case.path());
     let output = case.output();
-    let plan = plan_directory(&input, &Options::default()).unwrap();
-    plan.write(&output).unwrap();
+    optimize_directory(&input, &output, &Options::new(Mode::Serve)).unwrap();
     assert!(output.join("index.html").exists());
     assert!(leftovers(&output).is_empty());
-}
-
-#[test]
-fn the_staging_directory_is_gone_after_a_failed_write() {
-    let case = Case::new();
-    let input = site_in(case.path());
-    let output = case.output();
-    fs::create_dir_all(&output).unwrap();
-    fs::write(output.join("marker.txt"), b"keep me").unwrap();
-    let before = tree(&output);
-    let plan = plan_directory(&input, &Options::default()).unwrap();
-    fs::remove_file(input.join("data.json")).unwrap();
-    let error = plan.write(&output).unwrap_err();
-    assert!(matches!(error, SiteError::Io { .. }), "{error:?}");
-    assert!(leftovers(&output).is_empty());
-    assert_eq!(tree(&output), before);
 }
 
 #[test]
@@ -932,8 +868,7 @@ fn a_file_of_an_earlier_run_does_not_survive() {
     let output = case.output();
     fs::create_dir_all(&output).unwrap();
     fs::write(output.join("stale.html"), "<p>old</p>").unwrap();
-    let plan = plan_directory(&input, &Options::default()).unwrap();
-    plan.write(&output).unwrap();
+    optimize_directory(&input, &output, &Options::new(Mode::Serve)).unwrap();
     assert!(!output.join("stale.html").exists());
     assert!(output.join("index.html").exists());
 }
@@ -943,8 +878,7 @@ fn writing_in_place_keeps_the_directory_and_drops_the_old_tree() {
     let case = Case::new();
     let input = site_in(case.path());
     let before = fs::read_to_string(input.join("style.css")).unwrap();
-    let plan = plan_directory(&input, &Options::default()).unwrap();
-    plan.write(&input).unwrap();
+    optimize_directory(&input, &input, &Options::new(Mode::Serve)).unwrap();
     assert!(input.join("index.html").exists());
     assert!(input.join("data.json").exists());
     assert!(fs::read_to_string(input.join("style.css")).unwrap().len() < before.len());
@@ -959,7 +893,7 @@ fn a_symlink_that_points_outside_the_input_is_refused() {
     let outside = case.path().join("outside.txt");
     fs::write(&outside, b"outside").unwrap();
     std::os::unix::fs::symlink(&outside, input.join("link.txt")).unwrap();
-    let error = plan_directory(&input, &Options::default()).unwrap_err();
+    let error = optimize_directory(&input, &case.output(), &Options::new(Mode::Serve)).unwrap_err();
     match error {
         SiteError::Symlink(path) => assert!(path.ends_with("link.txt"), "{path:?}"),
         other => panic!("{other:?}"),
@@ -974,8 +908,7 @@ fn a_symlink_that_points_inside_the_input_is_copied_as_a_file() {
     fs::write(input.join("real.txt"), b"inside").unwrap();
     std::os::unix::fs::symlink(input.join("real.txt"), input.join("link.txt")).unwrap();
     let output = case.output();
-    let plan = plan_directory(&input, &Options::default()).unwrap();
-    plan.write(&output).unwrap();
+    optimize_directory(&input, &output, &Options::new(Mode::Serve)).unwrap();
     assert_eq!(fs::read(output.join("link.txt")).unwrap(), b"inside");
     assert!(
         fs::symlink_metadata(output.join("link.txt"))

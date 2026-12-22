@@ -1,5 +1,5 @@
 use crate::{
-    Licenses, Rule, Target, Transform, data,
+    Licenses, Transform, data,
     doc::{Doc, Edit},
     embed,
     html::{AttrName, Element, Tag},
@@ -124,7 +124,7 @@ fn rewrite(doc: &Doc, tag: &Tag, licenses: Licenses) -> Option<Edit> {
     if embed::closes_script(&text) {
         text = escape_script_close(&text);
     }
-    let target = Target::Resource(tag.attr(AttrName::Id).unwrap_or(label).to_string());
+    let target = tag.attr(AttrName::Id).unwrap_or(label).to_string();
     Some(if source.is_some() {
         let open = tag.open_tag(|name, value| (name != &AttrName::Src).then(|| value.to_string()));
         Edit {
@@ -132,7 +132,6 @@ fn rewrite(doc: &Doc, tag: &Tag, licenses: Licenses) -> Option<Edit> {
             text: format!("{open}{text}</script>"),
             transform: Transform::MinifiedScript,
             target,
-            rule: Rule::ScriptMinified,
         }
     } else {
         Edit {
@@ -140,7 +139,6 @@ fn rewrite(doc: &Doc, tag: &Tag, licenses: Licenses) -> Option<Edit> {
             text,
             transform: Transform::MinifiedScript,
             target,
-            rule: Rule::ScriptMinified,
         }
     })
 }

@@ -308,12 +308,16 @@ Apart from a small tag scanner that records byte ranges and two tiny CSS helpers
 
 ## As a library
 
-The `octavo` crate is the whole optimizer, and the command line is a thin wrapper around it. `Mode` is `Exact` (the default), `Serve`, `Portable` or `Archive`, matching the four command-line levels.
+The `octavo` crate is the whole optimizer, and the command line is a thin wrapper around it. `optimize` takes one page, `optimize_directory` a rendered site, and `embed_resources` puts the files a page links into the page first. `Options` holds every setting, starting with the `Mode`: `Exact` (the default), `Serve`, `Portable` or `Archive`, matching the four command-line levels.
 
 ```rust
-use octavo::{optimize, Mode};
+use octavo::{Mode, Options, optimize};
 
-let out = optimize(&html, Mode::Archive)?;
+let mut options = Options::new(Mode::Archive);
+options.tuning.woff2_quality = 10;
+options.cache_directory = Some("fonts-cache".into());
+
+let out = optimize(&html, &options)?;
 println!("{} -> {} bytes", html.len(), out.html.len());
 for step in &out.applied {
     println!("{} {}: {} -> {}", step.transform, step.target, step.before, step.after);
@@ -323,22 +327,7 @@ for warning in &out.warnings {
 }
 ```
 
-`simplify` runs the stages that do not depend on a mode, and `Simplified::pack` finishes the result for each mode. `Simplified::pack_checked` tries a mode, hands the result to a check you supply, and steps down to the next safer mode when the check says no, so a browser comparison or any other test can sit between Octavo and the file it writes.
-
-`Options` carries the choices that change the result, and `Compression` sets the effort:
-
-```rust
-use octavo::{simplify, Compression, Mode, Options, Tuning};
-
-let options = Options {
-    compression: Compression::Custom(Tuning { woff2_quality: 10, ..Tuning::BALANCED }),
-    cache_directory: Some("fonts-cache".into()),
-    ..Options::default()
-};
-let out = simplify(&html, options)?.pack(Mode::Archive);
-```
-
-`Compression::Balanced` is the default, `Compression::Maximum` uses the slowest settings, and `Compression::Custom` takes a `Tuning` with the three values from the table above.
+`Tuning::BALANCED` is the default and `Tuning::MAXIMUM` uses the slowest settings. A `Tuning` holds the three values from the table above.
 
 ## Verification
 

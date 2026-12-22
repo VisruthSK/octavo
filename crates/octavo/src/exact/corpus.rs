@@ -91,7 +91,7 @@ fn exact_corpus_and_byte_price() {
         }
         let source = fs::read_to_string(path).unwrap();
         let expected_rejection = expected_rejections.get(path).copied().unwrap_or(false);
-        let output = match optimize(&source, Mode::Exact) {
+        let output = match optimize(&source, &Options::new(Mode::Exact)) {
             Ok(output) => {
                 assert!(!expected_rejection, "expected refusal: {}", path.display());
                 output
@@ -107,10 +107,7 @@ fn exact_corpus_and_byte_price() {
             }
         };
         let doc = Doc::new(&source);
-        let options = Options {
-            exact: true,
-            ..Default::default()
-        };
+        let options = Options::new(Mode::Exact);
         let (edits, _) = super::stage(&doc, &options);
         assert_eq!(
             Edits::new(edits).apply(&source),
@@ -159,7 +156,7 @@ fn exact_corpus_and_byte_price() {
             if is_upstream && output.html.len() > source.len() {
                 upstream_grew += 1;
             }
-            let safe = optimize(&source, Mode::Serve).unwrap();
+            let safe = optimize(&source, &Options::new(Mode::Serve)).unwrap();
             totals.0 += 1;
             totals.1 += source.len();
             totals.2 += output.html.len();
