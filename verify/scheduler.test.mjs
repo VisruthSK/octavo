@@ -28,8 +28,8 @@ test("Slots prioritizes priority tasks over normal queued tasks", async () => {
   let unblock;
   const blocker = new Promise((resolve) => { unblock = resolve; });
   const blockTask = slots.using(() => blocker);
-  const normalTask = slots.using(async () => { order.push("normal"); }, 1, () => {}, false);
-  const priorityTask = slots.using(async () => { order.push("priority"); }, 1, () => {}, true);
+  const normalTask = slots.using(async () => { order.push("normal"); }, () => {}, false);
+  const priorityTask = slots.using(async () => { order.push("priority"); }, () => {}, true);
   unblock();
   await Promise.all([blockTask, normalTask, priorityTask]);
   assert.deepEqual(order, ["priority", "normal"]);
@@ -61,7 +61,6 @@ test("Slots passes wait time to onWait callback", async () => {
   const first = slots.using(() => blocker);
   const second = slots.using(
     async () => {},
-    1,
     (ms) => { waitedMs = ms; },
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -70,36 +69,16 @@ test("Slots passes wait time to onWait callback", async () => {
   assert.ok(waitedMs >= 15);
 });
 
-test("Slots handles exclusive tasks", async () => {
-  const slots = new Slots();
-  slots.capacity = 2;
-  const order = [];
-  let unblockFirst;
-  const firstBlocker = new Promise((resolve) => { unblockFirst = resolve; });
-  const first = slots.using(() => firstBlocker);
-  const exclusive = slots.using(async () => {
-    order.push("exclusive-start");
-    assert.equal(slots.running, 2);
-    order.push("exclusive-end");
-  }, 2);
-  const normal = slots.using(async () => {
-    order.push("normal");
-  }, 1);
-  unblockFirst();
-  await Promise.all([first, exclusive, normal]);
-  assert.deepEqual(order, ["exclusive-start", "exclusive-end", "normal"]);
-});
-
-test("Slots handles concurrent priority and exclusive tasks without deadlocking", async () => {
+test("Slots starts waiting work as soon as any one slot is free", async () => {
   const slots = new Slots();
   slots.capacity = 2;
   let unblock;
   const blocker = new Promise((resolve) => { unblock = resolve; });
-  const first = slots.using(() => blocker);
-  const priority = slots.using(async () => "priority", 1, () => {}, true);
-  const exclusive = slots.using(async () => "exclusive", 2);
+  const held = slots.using(() => blocker);
+  const results = await Promise.all([1, 2, 3].map((value) => slots.using(async () => value, () => {}, value === 3)));
+  assert.deepEqual(results, [1, 2, 3]);
+  assert.equal(slots.running, 1);
   unblock();
-  const results = await Promise.all([first, priority, exclusive]);
-  assert.deepEqual(results.slice(1), ["priority", "exclusive"]);
+  await held;
+  assert.equal(slots.running, 0);
 });
-

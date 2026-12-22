@@ -17,92 +17,37 @@ export const pages = isolated ? Math.min(wanted, 4) : wanted;
 export class Slots {
   capacity = pages;
   running = 0;
-  exclusive = 0;
-  exclusiveQueue = [];
   priorityQueue = [];
   queue = [];
 
-  take(count = 1, onWait = () => {}, priority = false) {
-    if (typeof count === "function") {
-      priority = Boolean(onWait);
-      onWait = count;
-      count = 1;
-    }
-    const isExclusive = count >= this.capacity && this.capacity > 1;
-    const free = this.capacity - this.running;
-    if (isExclusive) {
-      if (this.exclusiveQueue.length === 0 && this.running === 0) {
-        this.running += count;
-        onWait(0);
-        return Promise.resolve();
-      }
-      this.exclusive += 1;
-      const started = process.hrtime.bigint();
-      return new Promise((wake) => {
-        this.exclusiveQueue.push({ count, onWait, started, wake });
-      });
-    }
-    if (
-      this.exclusive === 0 &&
-      this.exclusiveQueue.length === 0 &&
-      this.priorityQueue.length === 0 &&
-      (priority ? true : this.queue.length === 0) &&
-      free >= count
-    ) {
-      this.running += count;
+  take(onWait = () => {}, priority = false) {
+    if (this.running < this.capacity) {
+      this.running += 1;
       onWait(0);
       return Promise.resolve();
     }
     const started = process.hrtime.bigint();
     return new Promise((wake) => {
-      const entry = { count, onWait, started, wake };
-      if (priority) this.priorityQueue.push(entry);
-      else this.queue.push(entry);
+      (priority ? this.priorityQueue : this.queue).push({ onWait, started, wake });
     });
   }
 
-  give(count = 1) {
-    this.running -= count;
-    this.dispatch();
+  give() {
+    const next = this.priorityQueue.shift() ?? this.queue.shift();
+    if (!next) {
+      this.running -= 1;
+      return;
+    }
+    next.onWait(Number(process.hrtime.bigint() - next.started) / 1e6);
+    next.wake();
   }
 
-  dispatch() {
-    while (true) {
-      if (this.exclusiveQueue.length > 0) {
-        if (this.running === 0) {
-          const next = this.exclusiveQueue.shift();
-          this.exclusive -= 1;
-          this.running += next.count;
-          next.onWait(Number(process.hrtime.bigint() - next.started) / 1e6);
-          next.wake();
-        }
-        break;
-      }
-      if (this.exclusive > 0) break;
-      const free = this.capacity - this.running;
-      if (free <= 0) break;
-      const nextQueue = this.priorityQueue.length > 0 ? this.priorityQueue : this.queue;
-      if (nextQueue.length === 0) break;
-      const next = nextQueue[0];
-      if (next.count > free) break;
-      nextQueue.shift();
-      this.running += next.count;
-      next.onWait(Number(process.hrtime.bigint() - next.started) / 1e6);
-      next.wake();
-    }
-  }
-
-  async using(task, count = 1, onWait = () => {}, priority = false) {
-    if (typeof count === "function") {
-      priority = Boolean(onWait);
-      onWait = count;
-      count = 1;
-    }
-    await this.take(count, onWait, priority);
+  async using(task, onWait = () => {}, priority = false) {
+    await this.take(onWait, priority);
     try {
       return await task();
     } finally {
-      this.give(count);
+      this.give();
     }
   }
 }
@@ -208,7 +153,13 @@ async function confirmed(original, file, scenario, before, after, lossy, interac
   if (before.crashed || after.crashed || issues.every(isDismissed) || issues.some((issue) => issue.includes("capture timed out") || issue.includes("screenshot missing"))) {
     return { issues, rounded: stats.roundedPixels };
   }
-  const kept = await slots.using(async () => {
+  const recapture = (path, side, patient) =>
+    slots.using(
+      () => take(path, scenario, lossy, { interact, patient, root: rootFor?.(path), linked, entryPath, onPhase: metrics.phase(`confirmation ${side}`) }).catch(crashed),
+      (ms) => { metrics.confirmationWait += ms; },
+      true,
+    );
+  const confirm = async () => {
     const seen = (left, right) => new Set(compare(left, right, lossy).map(signature));
     const pairs = [{ before, after }];
     let unexplained = issues;
@@ -217,8 +168,8 @@ async function confirmed(original, file, scenario, before, after, lossy, interac
       metrics.recaptures += 1;
       const patient = round > 0;
       const [again, optimizedAgain] = await Promise.all([
-        take(original, scenario, lossy, { interact, patient, root: rootFor?.(original), linked, entryPath, onPhase: metrics.phase("confirmation original") }).catch(crashed),
-        take(file, scenario, lossy, { interact, patient, root: rootFor?.(file), linked, entryPath, onPhase: metrics.phase("confirmation optimized") }).catch(crashed),
+        recapture(original, "original", patient),
+        recapture(file, "optimized", patient),
       ]);
       if (again.crashed || optimizedAgain.crashed) return compare(again, optimizedAgain, lossy);
       const latest = { before: view(again, sweep), after: view(optimizedAgain, sweep) };
@@ -231,8 +182,8 @@ async function confirmed(original, file, scenario, before, after, lossy, interac
       pairs.push(latest);
     }
     return unexplained;
-  }, pages, (ms) => { metrics.confirmationWait += ms; });
-  return { issues: kept, rounded: stats.roundedPixels };
+  };
+  return { issues: await confirm(), rounded: stats.roundedPixels };
 }
 
 const elapsed = (started) => Number(process.hrtime.bigint() - started) / 1e6;
@@ -282,7 +233,7 @@ export async function verifyLevels(original, entries, { lossy = false, deadlineR
     } finally {
       await held.release();
     }
-  }, 1, () => {}, true).catch(() => true);
+  }, () => {}, true).catch(() => true);
   const keyFor = (scenario) =>
     captureKey({
       original: source,
@@ -349,7 +300,7 @@ export async function verifyLevels(original, entries, { lossy = false, deadlineR
       } catch (error) {
         return crashed(error);
       }
-    }, 1, (ms) => { origWait += ms; });
+    }, (ms) => { origWait += ms; });
 
     for (const group of groups) {
       const wanted = group.filter((plan) => plan.set.some((entry) => entry.name === scenario.name));
@@ -373,7 +324,7 @@ export async function verifyLevels(original, entries, { lossy = false, deadlineR
         } catch (error) {
           return crashed(error);
         }
-      }, 1, (ms) => { optWait += ms; });
+      }, (ms) => { optWait += ms; });
 
       tasks.push(
         Promise.all([beforePromise, afterPromise]).then(async ([before, after]) => {

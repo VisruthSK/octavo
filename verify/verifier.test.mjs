@@ -1,4 +1,4 @@
-import { after } from "node:test";
+import { after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -44,8 +44,10 @@ const base = [
 ].join("");
 const changedPlaceholderColor = engine.placeholderStyle ? "rgb(0,128,1)" : "rgb(200,0,0)";
 
+let written = 0;
+
 const write = (name, html) => {
-  const file = join(directory, `${name}.html`);
+  const file = join(directory, `${name}-${written++}.html`);
   writeFileSync(file, html);
   return file;
 };
@@ -118,19 +120,21 @@ const reducedCase = ([name, change]) => {
 
 const reducedLevels = [...Map.groupBy(["exact", "portable", "archive"], (level) => JSON.stringify(scenariosFor(level))).values()].map(([level]) => level);
 
-for (const [at, breakage] of breakages.entries()) {
-  const [name, , expected] = breakage;
-  for (const level of reducedLevels) {
-    sharded(`the reduced ${level} set preserves the serve-set proof for ${name} outside explicit exclusions`, async () => {
-      const covered = scenariosFor(level).some((scenario) => scenario.name === expected);
-      assert.equal(covered, !reducedExclusions[name], reducedExclusions[name] ?? `${level} omits ${expected}`);
-      if (!covered) return;
-      const [, original, optimized] = reducedCase(breakage);
-      const report = await verify(write(`reduced-${at}-original`, original), write(`reduced-${at}-changed`, optimized), { level, only: [expected] });
-      assert.deepEqual(failingScenarios(report), [expected]);
-    });
+describe("reduced scenarios", { concurrency: 4 }, () => {
+  for (const [at, breakage] of breakages.entries()) {
+    const [name, , expected] = breakage;
+    for (const level of reducedLevels) {
+      sharded(`the reduced ${level} set preserves the serve-set proof for ${name} outside explicit exclusions`, async () => {
+        const covered = scenariosFor(level).some((scenario) => scenario.name === expected);
+        assert.equal(covered, !reducedExclusions[name], reducedExclusions[name] ?? `${level} omits ${expected}`);
+        if (!covered) return;
+        const [, original, optimized] = reducedCase(breakage);
+        const report = await verify(write(`reduced-${at}-original`, original), write(`reduced-${at}-changed`, optimized), { level, only: [expected] });
+        assert.deepEqual(failingScenarios(report), [expected]);
+      });
+    }
   }
-}
+});
 
 const loaderBreakages = [
   ["blob corrupted", "window.target.textContent='restored'", "window.target.textContent='corrupted'"],
@@ -141,24 +145,28 @@ const loaderBreakages = [
 
 const loaderShell = (script) => page("body{margin:8px}", `<h1 id="target">initial</h1><script>window.target=document.getElementById('target');window.order=[];${script}</script>`);
 
-for (const [at, [name, expected, changed]] of loaderBreakages.entries()) {
-  for (const level of reducedLevels) {
-    sharded(`the ${level} scenarios catch the loader restoration breakage: ${name}`, async () => {
-      const originalFile = write(`loader-${at}-${level}-original`, loaderShell(expected));
-      const changedFile = write(`loader-${at}-${level}-changed`, loaderShell(changed));
-      assert.ok(failingScenarios(await verify(originalFile, changedFile, { level, only: ["desktop-light"] })).length, `${name} escaped ${level}`);
-    });
+describe("loader breakages", { concurrency: 4 }, () => {
+  for (const [at, [name, expected, changed]] of loaderBreakages.entries()) {
+    for (const level of reducedLevels) {
+      sharded(`the ${level} scenarios catch the loader restoration breakage: ${name}`, async () => {
+        const originalFile = write(`loader-${at}-${level}-original`, loaderShell(expected));
+        const changedFile = write(`loader-${at}-${level}-changed`, loaderShell(changed));
+        assert.ok(failingScenarios(await verify(originalFile, changedFile, { level, only: ["desktop-light"] })).length, `${name} escaped ${level}`);
+      });
+    }
   }
-}
+});
 
 const caughtByDedicatedTests = new Set(["a changed text node", "a hundredth-pixel layout change"]);
 
-for (const [name, change, expected] of breakages.filter(([name]) => !caughtByDedicatedTests.has(name))) {
-  sharded(`${name} is caught in ${expected}`, async () => {
-    const failing = await scenariosFailing(page(base), page(change(base)), [expected]);
-    assert.ok(failing.includes(expected), `${failing}`);
-  });
-}
+describe("breakages", { concurrency: 4 }, () => {
+  for (const [name, change, expected] of breakages.filter(([name]) => !caughtByDedicatedTests.has(name))) {
+    sharded(`${name} is caught in ${expected}`, async () => {
+      const failing = await scenariosFailing(page(base), page(change(base)), [expected]);
+      assert.ok(failing.includes(expected), `${failing}`);
+    });
+  }
+});
 
 sharded("a changed text node is caught", async () => {
   const failing = await scenariosFailing(page(base), page(base, "<h1>Title!</h1>"), ["desktop-light"]);
