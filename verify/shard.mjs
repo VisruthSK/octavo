@@ -1,5 +1,6 @@
 import test from "node:test";
 import { createHash } from "node:crypto";
+import { engineName } from "./engines/index.mjs";
 
 export const shardOf = (key, total) => createHash("sha256").update(key).digest().readUInt32BE(0) % total;
 
@@ -9,4 +10,4 @@ export const inShard = (key) => shardOf(key, total) === index - 1;
 
 export const sharded = (name, ...rest) => (inShard(name) ? test(name, ...rest) : undefined);
 
-export const independent = (name, ...rest) => ((process.env.OCTAVO_BROWSER || "chromium") === "chromium" ? sharded(name, ...rest) : undefined);
+export const independent = (name, ...rest) => (engineName() === engineName({}) ? sharded(name, ...rest) : undefined);
