@@ -1,4 +1,4 @@
-use crate::common::{data_uri, optimized, optimized_with, page};
+use crate::common::{self, data_uri, optimized, optimized_with};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use flate2::{Compression, Crc, write::ZlibEncoder};
 use image::ImageEncoder;
@@ -386,7 +386,7 @@ fn embedded_pixels(html: &str) -> Vec<u8> {
 fn keeps_every_pixel(picture: Picture, alpha: Alpha, (width, height): (u32, u32), seed: u32) {
     let image = drawn(picture, alpha, width, height, seed);
     let src = data_uri("image/png", &encoded_png(&image, alpha));
-    let html = page("", &format!("<img alt=\"figure\" src=\"{src}\">"));
+    let html = common::page("", &format!("<img alt=\"figure\" src=\"{src}\">"));
     for mode in [Mode::Exact, Mode::Serve] {
         let out = optimize(&html, &Options::new(mode)).unwrap();
         assert!(out.html.len() <= html.len(), "{mode}");
