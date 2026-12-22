@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { COST_CAP, cappedCost, costOf, hardnessOf, hardnessPerCost } from "./hardness.mjs";
 import { featuresOf, select, selectSubset, selectStratified } from "./select.mjs";
 import { loadSpecs } from "./specs.mjs";
+import { slidesBesidePage } from "./upstream.mjs";
 
 const entry = (id, group, bytes, extra = {}) => ({
   id,
@@ -172,4 +173,11 @@ test("pinned documents survive a real selection", () => {
   for (const id of pinned.filter((item) => selection.some((entry) => entry.id === item))) {
     assert.ok(picks.some((pick) => pick.id === id), `${id} was not selected`);
   }
+});
+
+test("a document that declares a page and slides renders the slides, because both would be written to one file", () => {
+  assert.equal(slidesBesidePage("---\nformat:\n  html: default\n  revealjs: default\n"), "revealjs");
+  assert.equal(slidesBesidePage("---\nformat:\n  html:\n    toc: true\n  html+without: default\n"), undefined);
+  assert.equal(slidesBesidePage("---\nformat:\n  revealjs:\n    theme: dark\n"), undefined);
+  assert.equal(slidesBesidePage("---\nformat: html\n"), undefined);
 });
