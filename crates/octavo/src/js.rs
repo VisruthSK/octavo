@@ -1,5 +1,7 @@
 use crate::{
-    Licenses, Transform, data,
+    Licenses, Transform,
+    css::is_legal_comment,
+    data,
     doc::{Doc, Edit},
     embed,
     html::{AttrName, Element, Tag},
@@ -142,6 +144,23 @@ fn unique_source(doc: &Doc, source: &str) -> bool {
         .filter(|t| t.attr(AttrName::Src) == Some(source))
         .count()
         == 1
+}
+
+pub(crate) fn legal_comments(code: &str, module: bool) -> Vec<String> {
+    let allocator = Allocator::default();
+    let source_type = if module {
+        SourceType::mjs()
+    } else {
+        SourceType::script()
+    };
+    Parser::new(&allocator, code, source_type)
+        .parse()
+        .program
+        .comments
+        .iter()
+        .filter(|comment| is_legal_comment(comment.content_span().source_text(code)))
+        .map(|comment| comment.span.source_text(code).to_string())
+        .collect()
 }
 
 pub(crate) fn kept_comments(licenses: Licenses) -> CommentOptions {
