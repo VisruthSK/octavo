@@ -486,7 +486,7 @@ pub struct Applied {
     pub transform: Transform,
     /// What it changed: the `id` or element name of a resource, the global
     /// of a removed library, or how many resources were packed.
-    pub target: String,
+    pub target: Arc<str>,
     /// Size before, in bytes.
     pub before: usize,
     /// Size after, in bytes.
@@ -513,7 +513,7 @@ pub enum Warning {
     #[doc = "An exact transformation was rejected by its oracle."]
     OracleRejected {
         transform: Transform,
-        target: String,
+        target: Arc<str>,
     },
 }
 
@@ -655,7 +655,7 @@ pub fn optimize(src: &str, options: &Options) -> Result<Output, Error> {
         .collect();
     applied.extend(kept_whole.into_iter().map(|(family, bytes)| Applied {
         transform: Transform::FontKeptWhole,
-        target: family,
+        target: family.into(),
         before: bytes,
         after: bytes,
     }));
@@ -666,7 +666,7 @@ pub fn optimize(src: &str, options: &Options) -> Result<Output, Error> {
     {
         applied.push(Applied {
             transform: Transform::Packed,
-            target: format!("{} resources", packed.blobs),
+            target: format!("{} resources", packed.blobs).into(),
             before: html.len(),
             after: packed.html.len(),
         });

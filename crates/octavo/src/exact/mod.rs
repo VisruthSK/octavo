@@ -13,7 +13,7 @@ use crate::{
 use base64::{Engine, engine::general_purpose::STANDARD};
 use cssparser::{ParseError, Parser, ParserInput, Token};
 use rayon::prelude::*;
-use std::ops::Range;
+use std::{ops::Range, sync::Arc};
 
 fn urls<'i>(
     parser: &mut Parser<'i, '_>,
@@ -290,7 +290,7 @@ fn css_rewrites<'i>(
 fn stylesheet(
     doc: &Doc,
     span: Range<usize>,
-    target: String,
+    target: Arc<str>,
     options: &Options,
     remove_rules: bool,
     edits: &mut Vec<Edit>,
@@ -376,7 +376,7 @@ struct ResourceContext<'a> {
 fn consider(
     doc: &Doc,
     span: Range<usize>,
-    target: String,
+    target: Arc<str>,
     context: ResourceContext<'_>,
     options: &Options,
     edits: &mut Vec<Edit>,
@@ -752,7 +752,7 @@ fn deduplicate_font_sources(doc: &Doc, edits: &mut Vec<Edit>, warnings: &mut Vec
             };
             let all: Vec<&String> = finals.iter().collect();
             let is_proven = oracle::font_sources(&joined(&all), &joined(&kept));
-            let target = tag.label().to_string();
+            let target: Arc<str> = tag.label().into();
             if !is_proven {
                 warnings.push(Warning::OracleRejected {
                     transform: Transform::DeduplicatedFontSource,
@@ -781,7 +781,7 @@ fn deduplicate_font_sources(doc: &Doc, edits: &mut Vec<Edit>, warnings: &mut Vec
 fn nested_stylesheet(
     value: &str,
     span: Range<usize>,
-    target: String,
+    target: Arc<str>,
     options: &Options,
     edits: &mut Vec<Edit>,
     warnings: &mut Vec<Warning>,
@@ -953,7 +953,7 @@ fn tag_edits(
                     consider(
                         doc,
                         range,
-                        tag.label().to_string(),
+                        tag.label().into(),
                         ResourceContext {
                             in_font: false,
                             unhinted: false,
@@ -977,7 +977,7 @@ fn tag_edits(
         let Some(span) = attr.value_span.clone() else {
             continue;
         };
-        let target = tag.label().to_string();
+        let target: Arc<str> = tag.label().into();
         if tag.element == Element::Link
             && attr.name == AttrName::Href
             && nested_stylesheet(
@@ -1030,7 +1030,7 @@ fn tag_edits(
         let rel_end = attr.span.end - tag.span.start;
         let candidate = format!("{}{}", &open_tag[..rel_start], &open_tag[rel_end..]);
         let is_proven = oracle::default_attr(open_tag, &candidate);
-        let target = tag.label().to_string();
+        let target: Arc<str> = tag.label().into();
         if !is_proven {
             warnings.push(Warning::OracleRejected {
                 transform: Transform::StrippedDefaultAttr,
@@ -1070,7 +1070,7 @@ fn tag_edits(
             }
         }
         if !cand_attrs.is_empty() {
-            let target = tag.label().to_string();
+            let target: Arc<str> = tag.label().into();
             let mut candidate = String::with_capacity(open_tag.len());
             let mut cur = 0;
             for (r_start, r_end, v_span) in &cand_attrs {
@@ -1129,7 +1129,7 @@ fn tag_edits(
             let code = &doc.src()[body.clone()];
             if let Some(candidate) = minify_script(code, options.licenses()) {
                 let is_proven = oracle::js_token_stream(code, &candidate);
-                let target = tag.label().to_string();
+                let target: Arc<str> = tag.label().into();
                 if !is_proven {
                     warnings.push(Warning::OracleRejected {
                         transform: Transform::MinifiedScript,
@@ -1152,7 +1152,7 @@ fn tag_edits(
         stylesheet(
             doc,
             body.clone(),
-            tag.label().to_string(),
+            tag.label().into(),
             options,
             !scripted,
             &mut edits,
@@ -1178,7 +1178,7 @@ fn tag_edits(
                     consider(
                         doc,
                         span,
-                        tag.label().to_string(),
+                        tag.label().into(),
                         ResourceContext {
                             in_font,
                             unhinted,
