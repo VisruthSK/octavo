@@ -427,7 +427,11 @@ fn css_tokens<'i>(
         }
         match token {
             Token::Comment(_) => {}
-            Token::WhiteSpace(_) => output.push(CssToken::Space),
+            Token::WhiteSpace(_) => {
+                if output.last() != Some(&CssToken::Space) {
+                    output.push(CssToken::Space);
+                }
+            }
             Token::Ident(ref name) if name.starts_with("--") => output.push(CssToken::Custom),
             Token::Function(_)
             | Token::ParenthesisBlock
@@ -1135,6 +1139,21 @@ b"
         assert!(!attr_quotes("not a tag", r#"<div id="a">"#));
         assert!(!attr_quotes("", r#"<div id="a">"#));
         assert!(!attr_quotes(r#"<div id="a">"#, ""));
+    }
+
+    #[test]
+    fn css_counts_spaces_around_a_comment_as_one_space() {
+        assert!(css(
+            "a{color:red}\n/* note */\nb{color:red}",
+            "a{color:red}b{color:red}"
+        ));
+        assert!(css("a /* note */ b{color:red}", "a b{color:red}"));
+        assert!(css("a /* one */ /* two */ b{color:red}", "a b{color:red}"));
+        assert!(!css("a /* note */ b{color:red}", "ab{color:red}"));
+        assert!(!css("a/* note */b{color:red}", "a b{color:red}"));
+        assert!(!css("a b{color:red}", "ab{color:red}"));
+        assert!(!css("a{margin:1px /* note */ 2px}", "a{margin:1px2px}"));
+        assert!(!css("a{content:' /* note */ '}", "a{content:' '}"));
     }
 
     #[test]

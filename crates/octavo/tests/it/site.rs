@@ -1079,7 +1079,7 @@ fn an_exact_site_keeps_every_rule_and_drops_comments() {
     let site = Scratch::new();
     site.write(
         "style.css",
-        "@charset \"UTF-8\";\n.a { color: red; /* note */ }\n.unused { color: blue; }\n",
+        "@charset \"UTF-8\";\n/* note */\n.a { color: red; /* note */ }\n.unused { color: blue; }\n",
     );
     site.write(
         "index.html",
