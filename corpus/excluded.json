@@ -48,7 +48,7 @@
     "id": "quarto-cli-playwright-revealjs-multiplex",
     "path": "playwright/revealjs/multiplex.qmd",
     "reason": "differs from itself between two loads",
-    "detail": "requests: http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling&t=QAUVEfm,http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling&t=QAUVF10,http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling"
+    "detail": "requests: http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling&t=QAUoX2d,http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling&t=QAUoXQ5,http://127.0.0.1:1948/socket.io/?EIO=3&transport=polling"
   },
   {
     "id": "quarto-cli-quarto-required",
@@ -196,16 +196,6 @@
     "reason": "not self-contained"
   },
   {
-    "id": "quarto-cli-smoke-all-2026-02-16-issue-13827",
-    "path": "smoke-all/2026/02/16/issue-13827.qmd",
-    "reason": "ERROR: NotFound: No such file or directory (os error 2): rename '/__w/octavo/octavo/corpus/.cache/upstream/quarto-cli/smoke-all/2026/02/16/issue-13827.html' -> '/__w/octavo/octavo/corpus/.cache/render"
-  },
-  {
-    "id": "quarto-cli-smoke-all-2026-02-16-issue-13827-multiline",
-    "path": "smoke-all/2026/02/16/issue-13827-multiline.qmd",
-    "reason": "ERROR: NotFound: No such file or directory (os error 2): rename '/__w/octavo/octavo/corpus/.cache/upstream/quarto-cli/smoke-all/2026/02/16/issue-13827-multiline.html' -> '/__w/octavo/octavo/corpus/.ca"
-  },
-  {
     "id": "quarto-cli-smoke-all-2026-06-29-14583",
     "path": "smoke-all/2026/06/29/14583.qmd",
     "reason": "not self-contained"
@@ -221,16 +211,6 @@
     "reason": "not self-contained"
   },
   {
-    "id": "quarto-cli-smoke-all-accessibility-code-line-numbers-aria-label",
-    "path": "smoke-all/accessibility/code-line-numbers-aria-label.qmd",
-    "reason": "ERROR: NotFound: No such file or directory (os error 2): rename '/__w/octavo/octavo/corpus/.cache/upstream/quarto-cli/smoke-all/accessibility/code-line-numbers-aria-label.html' -> '/__w/octavo/octavo/"
-  },
-  {
-    "id": "quarto-cli-smoke-all-accessibility-toc-nav-label",
-    "path": "smoke-all/accessibility/toc-nav-label.qmd",
-    "reason": "ERROR: NotFound: No such file or directory (os error 2): rename '/__w/octavo/octavo/corpus/.cache/upstream/quarto-cli/smoke-all/accessibility/toc-nav-label.html' -> '/__w/octavo/octavo/corpus/.cache/r"
-  },
-  {
     "id": "quarto-cli-smoke-all-brand-logo-no-dark-mode-no-dark-logo",
     "path": "smoke-all/brand/logo/no-dark-mode-no-dark-logo.qmd",
     "reason": "not self-contained"
@@ -244,11 +224,6 @@
     "id": "quarto-cli-smoke-all-brand-logo-theme-dark-mode-brand-file-light-no-doc-logo-yes-dark-logo",
     "path": "smoke-all/brand/logo/theme-dark-mode-brand-file-light-no-doc-logo-yes-dark-logo.qmd",
     "reason": "not self-contained"
-  },
-  {
-    "id": "quarto-cli-smoke-all-callouts-title-attribute",
-    "path": "smoke-all/callouts/title-attribute.qmd",
-    "reason": "ERROR: NotFound: No such file or directory (os error 2): rename '/__w/octavo/octavo/corpus/.cache/upstream/quarto-cli/smoke-all/callouts/title-attribute.html' -> '/__w/octavo/octavo/corpus/.cache/rend"
   },
   {
     "id": "quarto-cli-smoke-all-crossrefs-float-docx-docx-float-5",

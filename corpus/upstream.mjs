@@ -41,6 +41,13 @@ export function formatOf(header) {
   return /\bdashboard\b/.test(declared) ? "dashboard" : "html";
 }
 
+export function slidesBesidePage(header) {
+  const declared = declaredFormat(header) ?? "";
+  return /^[ \t]+html:/m.test(declared) ? declared.match(/^[ \t]+(revealjs|slidy|s5|dzslides):/m)?.[1] : undefined;
+}
+
+const headerOf = (text) => (text.startsWith("---") ? text.slice(0, text.indexOf("\n---", 3) + 1) : "");
+
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -87,8 +94,7 @@ export function candidates(directory) {
     .map((path) => {
       const file = join(directory, path);
       const text = readFileSync(file, "utf8");
-      const header = text.startsWith("---") ? text.slice(0, text.indexOf("\n---", 3) + 1) : "";
-      return { path, file, text, header };
+      return { path, file, text, header: headerOf(text) };
     })
     .filter(
       ({ text, header }) =>
@@ -112,8 +118,9 @@ export const featureOf = (path) => {
 
 const render = async (file, outputDirectory, embed = true) => {
   const env = { ...process.env, ...(await librariesOnly()) };
+  const slides = slidesBesidePage(headerOf(readFileSync(file, "utf8")));
   return new Promise((done) => {
-    const child = spawn(quarto, ["render", file, ...(embed ? ["-M", "embed-resources:true"] : []), ...(outputDirectory ? ["--output-dir", outputDirectory] : [])], {
+    const child = spawn(quarto, ["render", file, ...(slides ? ["--to", slides] : []), ...(embed ? ["-M", "embed-resources:true"] : []), ...(outputDirectory ? ["--output-dir", outputDirectory] : [])], {
       stdio: ["ignore", "pipe", "pipe"],
       env,
     });
@@ -302,8 +309,9 @@ export async function withLinkedRender(entry, work) {
   return inDirectory(directory, async () => {
     discard();
     try {
-      await render(file, undefined, false);
-      return await work({ page: existsSync(page) ? page : null, output, root });
+      let result;
+      for (let attempt = 0; attempt < 2 && !existsSync(page); attempt += 1) result = await render(file, undefined, false);
+      return await work(existsSync(page) ? { page, output, root } : { reason: failureReason(result) });
     } finally {
       discard();
     }

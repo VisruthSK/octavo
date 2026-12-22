@@ -40,8 +40,8 @@ const octavo = (input, output) =>
   });
 
 const check = (entry, embeddedFile) =>
-  withLinkedRender(entry, async ({ page, output, root: served }) => {
-    if (!page) return { note: "the linked render failed" };
+  withLinkedRender(entry, async ({ page, output, root: served, reason }) => {
+    if (reason) return { note: `the linked render failed: ${reason}` };
     const [embeddedRoute, linkedRoute] = await Promise.all([
       octavo(embeddedFile, join(outDirectory, `${entry.id}.from-embedded.html`)),
       octavo(page, output),
