@@ -19,7 +19,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
-- Site mode: `--lossy-images` now re-encodes images that have a declared width and a relative `max-width`, such as the `max-width: 100%` that Quarto puts on every image. They were always skipped, so the option did nothing on a normal Quarto site.
+- Site mode: `--lossy-images` now re-encodes images that have a declared width and a relative `max-width`, such as the `max-width: 100%` that Quarto puts on every image. They were always skipped. A width rule for another part of the site, such as the images of a listing table, no longer counts for every image either. Together these made the option do nothing on a normal Quarto site.
 
 ## [0.1.1] - 2026-11-14
 

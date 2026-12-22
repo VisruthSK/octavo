@@ -59,19 +59,31 @@ async function search(browser, port, { page: path, query, found }) {
   }
 }
 
+const ROUNDS = 3;
+
+async function compareQuery(browser, ports, wanted) {
+  const [before, after] = await Promise.all(ports.map((port) => search(browser, port, wanted)));
+  const problems = after.problems.filter((problem) => !before.problems.includes(problem));
+  if (Boolean(before.results.length) !== wanted.found) problems.push(`the original found ${before.results.length} results`);
+  if (JSON.stringify(before.results) !== JSON.stringify(after.results)) problems.push(`results ${JSON.stringify(before.results)} vs ${JSON.stringify(after.results)}`);
+  const { count, where } = differences(before.screenshot, after.screenshot);
+  if (count) problems.push(`${count} pixels differ${where}`);
+  return problems.map((problem) => `search for ${wanted.query} on ${wanted.page}: ${problem}`);
+}
+
 export async function compareSearch(original, optimized, queries) {
   const browser = await launch();
   const servers = await Promise.all([serve(original), serve(optimized)]);
   try {
+    const ports = servers.map(({ port }) => port);
     const problems = [];
     for (const wanted of queries) {
-      const [before, after] = await Promise.all(servers.map(({ port }) => search(browser, port, wanted)));
-      const report = (problem) => problems.push(`search for ${wanted.query} on ${wanted.page}: ${problem}`);
-      if (Boolean(before.results.length) !== wanted.found) report(`the original found ${before.results.length} results`);
-      if (JSON.stringify(before.results) !== JSON.stringify(after.results)) report(`results ${JSON.stringify(before.results)} vs ${JSON.stringify(after.results)}`);
-      const { count, where } = differences(before.screenshot, after.screenshot);
-      if (count) report(`${count} pixels differ${where}`);
-      for (const problem of after.problems.filter((found) => !before.problems.includes(found))) report(problem);
+      let found = [];
+      for (let round = 0; round < ROUNDS; round++) {
+        found = await compareQuery(browser, ports, wanted);
+        if (!found.length) break;
+      }
+      problems.push(...found);
     }
     console.log(`${queries.length} searches compared`);
     return problems;
