@@ -51,6 +51,7 @@ webp = { version = "0.3.1", default-features = false }
 flate2 = "1"
 
 [dev-dependencies]
+dejavu = "2.37"
 epaint_default_fonts = "0.38"
 proptest = "1.12"
 regex = "1.13"
