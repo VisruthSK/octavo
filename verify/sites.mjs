@@ -5,7 +5,7 @@ import { parseArgs, promisify } from "node:util";
 import { cacheDirectory } from "../corpus/build.mjs";
 import { fetchSource } from "../corpus/upstream.mjs";
 import { compareSearch } from "./search.mjs";
-import { changedPages, compareSite } from "./site.mjs";
+import { compareSite } from "./site.mjs";
 import { browserIdentity, closeBrowser } from "./verify.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -41,7 +41,7 @@ async function check({ name, searches }, original, level) {
   const reencoded = reencodedImages(lossy).length - reencodedImages(original).length;
   if (reencoded) {
     console.log(`${reencoded} images re-encoded`);
-    problems.push(...(await compareSite(original, lossy, { lossy: true, level, only: changedPages(optimized, lossy) })).map((problem) => `--lossy-images: ${problem}`));
+    problems.push(...(await compareSite(original, lossy, { lossy: true, level })).map((problem) => `--lossy-images: ${problem}`));
   }
   return { reencoded, problems: problems.map((problem) => `${name}: ${problem}`) };
 }
