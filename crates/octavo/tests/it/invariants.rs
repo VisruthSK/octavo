@@ -1,4 +1,4 @@
-use crate::common::page;
+use crate::common::{data_uri, page};
 use octavo::{Mode, Options, optimize};
 use proptest::{prelude::*, test_runner::FileFailurePersistence};
 use regex::Regex;
@@ -149,4 +149,88 @@ proptest! {
             prop_assert_eq!(out.contains(&name), kept, "{:?} {}", usage, name);
         }
     }
+}
+
+fn damaged(original: &'static [u8]) -> impl Strategy<Value = Vec<u8>> {
+    let changes = proptest::collection::vec((any::<prop::sample::Index>(), any::<u8>()), 0..6);
+    (changes, prop::option::of(any::<prop::sample::Index>())).prop_map(move |(changes, end)| {
+        let mut bytes = original.to_vec();
+        for (at, value) in changes {
+            let at = at.index(bytes.len());
+            bytes[at] = value;
+        }
+        if let Some(end) = end {
+            bytes.truncate(end.index(original.len()));
+        }
+        bytes
+    })
+}
+
+fn torn_document() -> impl Strategy<Value = String> {
+    let marks = prop::sample::select(vec![
+        "<", ">", "\"", "'", "/*", "*/", "<!--", "</", "{", "}", "\\", "\0", "é", "--", "url(",
+    ]);
+    let changes = proptest::collection::vec((any::<prop::sample::Index>(), marks), 1..8);
+    (document(), changes).prop_map(|(mut html, changes)| {
+        for (at, mark) in changes {
+            let at = html.floor_char_boundary(at.index(html.len()));
+            html.insert_str(at, mark);
+        }
+        html
+    })
+}
+
+fn survives(html: &str) -> Result<(), TestCaseError> {
+    for mode in MODES {
+        if let Ok(out) = optimize(html, &Options::new(mode)) {
+            prop_assert!(out.html.len() <= html.len(), "{mode}");
+        }
+    }
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 64, failure_persistence: Some(Box::new(FileFailurePersistence::Off)), ..ProptestConfig::default() })]
+
+    #[test]
+    fn a_damaged_truetype_font_never_stops_a_page(font in damaged(include_bytes!("../data/octavo-test.ttf"))) {
+        survives(&font_page("font/ttf", "truetype", &font))?;
+    }
+
+    #[test]
+    fn a_damaged_woff_font_never_stops_a_page(font in damaged(include_bytes!("../data/octavo-test.woff"))) {
+        survives(&font_page("font/woff", "woff", &font))?;
+    }
+
+    #[test]
+    fn a_damaged_image_never_stops_a_page(image in damaged(include_bytes!("../data/palette-transparency.png"))) {
+        survives(&page("", &format!("<img src=\"{}\">", data_uri("image/png", &image))))?;
+    }
+
+    #[test]
+    fn a_torn_document_never_stops_the_optimizer(html in torn_document()) {
+        survives(&html)?;
+    }
+}
+
+#[test]
+fn a_font_that_maps_a_character_to_a_missing_glyph_is_kept_whole() {
+    let mut font = include_bytes!("../data/octavo-test.ttf").to_vec();
+    const LOW_BYTE_OF_FIRST_MAPPED_CHARACTER: usize = 441;
+    assert_eq!(font[LOW_BYTE_OF_FIRST_MAPPED_CHARACTER], b'A');
+    font[LOW_BYTE_OF_FIRST_MAPPED_CHARACTER] = 0;
+    let html = font_page("font/ttf", "truetype", &font);
+    for mode in MODES {
+        assert!(optimize(&html, &Options::new(mode)).is_ok(), "{mode}");
+    }
+}
+
+fn font_page(mime: &str, format: &str, font: &[u8]) -> String {
+    page(
+        &format!(
+            "<style>@font-face{{font-family:T;src:url({}) format(\"{format}\")}}p{{font-family:T}}</style>",
+            data_uri(mime, font)
+        ),
+        "<p>x</p>",
+    )
 }

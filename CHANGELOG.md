@@ -33,6 +33,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- A damaged WOFF font that claims to unpack to gigabytes no longer makes Octavo reserve that much memory. It is kept as it is.
+- A damaged font that maps a character to a glyph it does not have no longer crashes the levels that subset fonts. It is kept whole.
 - Embedding reads only files of the page's directory, its Quarto project or site, the current directory and each `--resource-path`. A page could name any file on the disk before.
 - The `exact` level shortens stylesheets that have a comment on its own line between rules. It left them unchanged before.
 - The `exact` level keeps the license notices in scripts unless `--strip-licenses` is given. It dropped them before.
