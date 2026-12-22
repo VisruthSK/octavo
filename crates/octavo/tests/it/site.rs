@@ -1121,11 +1121,10 @@ fn an_exact_site_keeps_script_names_and_license_notices() {
     );
     let (out, _) = exactly(&site);
     let code = out.read("app.js");
-    assert!(
-        code.contains("Library, MIT") && code.contains("person"),
-        "{code}"
-    );
-    assert!(!code.contains("note"), "{code}");
+    assert!(code.contains("person") && !code.contains("note"), "{code}");
+    assert!(!code.contains("Library, MIT"), "{code}");
+    let notices = out.read("site_libs/octavo/licenses.txt");
+    assert!(notices.contains("app.js\n/*! Library, MIT */"), "{notices}");
 }
 
 #[test]
@@ -1161,4 +1160,58 @@ fn an_audit_reports_what_a_run_reports_and_writes_nothing() {
         optimize_directory(&input, &case.output(), &options).unwrap(),
         audit
     );
+}
+
+fn licensed_site() -> Scratch {
+    let site = Scratch::new();
+    let banner = "/*! Shared, MIT */\n";
+    site.write("one.css", format!("{banner}.a {{ color: red; }}\n"));
+    site.write("two.css", format!("{banner}.a {{ margin: 1px; }}\n"));
+    site.write("app.js", "/*! Other, BSD */\nwindow.value = 1 + 1;\n");
+    site.write(
+        "index.html",
+        page(
+            r#"<link rel="stylesheet" href="one.css"><link rel="stylesheet" href="two.css"><script src="app.js"></script>"#,
+            r#"<p class="a">x</p>"#,
+        ),
+    );
+    site
+}
+
+#[test]
+fn a_site_lists_each_license_notice_once_with_its_files() {
+    let site = licensed_site();
+    for mode in [Mode::Exact, Mode::Serve] {
+        let out = Scratch::new();
+        optimize_directory(site.path(), out.path(), &Options::new(mode)).unwrap();
+        let notices = out.read("site_libs/octavo/licenses.txt");
+        assert!(
+            notices.contains("one.css\ntwo.css\n/*! Shared, MIT */"),
+            "{notices}"
+        );
+        assert!(notices.contains("app.js\n/*! Other, BSD */"), "{notices}");
+        assert_eq!(notices.matches("Shared, MIT").count(), 1, "{notices}");
+        for file in ["one.css", "two.css", "app.js"] {
+            assert!(!out.read(file).contains("/*!"), "{file} at {mode}");
+        }
+    }
+}
+
+#[test]
+fn a_second_run_keeps_the_notices_of_the_first() {
+    let site = licensed_site();
+    let (first, _) = exactly(&site);
+    let (second, _) = exactly(&first);
+    let path = "site_libs/octavo/licenses.txt";
+    assert_eq!(second.read(path), first.read(path));
+}
+
+#[test]
+fn stripping_licenses_writes_no_notices() {
+    let site = licensed_site();
+    let out = Scratch::new();
+    let mut options = Options::default();
+    options.strip_licenses = true;
+    optimize_directory(site.path(), out.path(), &options).unwrap();
+    assert!(!out.exists("site_libs/octavo/licenses.txt"));
 }

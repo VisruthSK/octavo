@@ -31,6 +31,7 @@ mod fonts;
 mod html;
 mod images;
 mod js;
+mod notices;
 mod pack;
 mod pages;
 mod quarto;
