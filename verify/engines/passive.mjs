@@ -21,9 +21,22 @@ const COLLECT = (interactive, limit) => {
       return new Map(Array.from(style, (property) => [property, style.getPropertyValue(property).replace(/url\([^)]*\)/g, "url()")]));
     });
   };
-  const resting = read();
-  window[Symbol.for("octavo.passive")] = () =>
-    read().map((style, index) => [...style].filter(([property, value]) => resting[index].get(property) !== value).map(([property, value]) => `${property}:${value}`).join(";"));
+  let resting = read();
+  let forced;
+  window[Symbol.for("octavo.passive")] = {
+    readForced: () => {
+      forced = read();
+    },
+    changes: () => {
+      const before = resting;
+      resting = read();
+      return forced.map((style, index) =>
+        [...style]
+          .filter(([property, value]) => before[index].get(property) !== value && resting[index].get(property) !== value)
+          .map(([property, value]) => `${property}:${value}`)
+          .join(";"));
+    },
+  };
   return targets;
 };
 
@@ -36,10 +49,11 @@ export async function passiveStates(page, session, interactive) {
   const states = [];
   for (const state of STATES) {
     await force([state]);
-    const changes = await page.evaluate(() => window[Symbol.for("octavo.passive")]());
+    await page.evaluate(() => window[Symbol.for("octavo.passive")].readForced());
+    await force([]);
+    const changes = await page.evaluate(() => window[Symbol.for("octavo.passive")].changes());
     for (const [index, change] of changes.entries()) states.push([`:${state} on ${elements[index].value.description}`, canonicalStyle(change)]);
   }
-  await force([]);
   await page.evaluate(() => {
     delete window[Symbol.for("octavo.passive")];
   });
