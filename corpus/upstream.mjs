@@ -109,10 +109,13 @@ export const featureOf = (path) => {
   return top === "smoke-all" ? `${top}/${next}` : top;
 };
 
+const offline = Object.fromEntries(["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"].map((name) => [name, "http://127.0.0.1:9"]));
+
 const render = (file, outputDirectory, embed = true) =>
   new Promise((done) => {
     const child = spawn(quarto, ["render", file, ...(embed ? ["-M", "embed-resources:true"] : []), ...(outputDirectory ? ["--output-dir", outputDirectory] : [])], {
       stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, ...offline },
     });
     let stderr = "";
     let timedOut = false;
