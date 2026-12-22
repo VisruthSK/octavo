@@ -1,5 +1,5 @@
 use crate::{
-    Licenses, Options, Rule, Target, Transform,
+    Licenses, Options, Transform,
     css::{self, WidthRule},
     doc::{Doc, Edit, Edits},
     fonts,
@@ -27,16 +27,6 @@ pub enum SiteKind {
     Page,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum SiteFileKind {
-    Page,
-    Stylesheet,
-    Script,
-    Font,
-    Image,
-    Other,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteChange {
     pub path: PathBuf,
@@ -46,10 +36,9 @@ pub struct SiteChange {
 }
 
 #[derive(Clone, Debug)]
-pub struct SiteFile {
-    pub path: PathBuf,
-    pub kind: SiteFileKind,
-    pub size: u64,
+struct SiteFile {
+    path: PathBuf,
+    size: u64,
     content: SiteContent,
 }
 
@@ -145,24 +134,14 @@ pub fn optimize_directory(
 }
 
 #[derive(Clone, Debug)]
-pub struct SitePlan {
+struct SitePlan {
     input: PathBuf,
     files: Vec<SiteFile>,
     report: SiteReport,
 }
 
 impl SitePlan {
-    #[must_use]
-    pub fn report(&self) -> &SiteReport {
-        &self.report
-    }
-
-    #[must_use]
-    pub fn files(&self) -> &[SiteFile] {
-        &self.files
-    }
-
-    pub fn write(&self, output: &Path) -> Result<SiteReport, SiteError> {
+    fn write(&self, output: &Path) -> Result<SiteReport, SiteError> {
         let output = resolve_output(output)?;
         if output != self.input
             && (output.starts_with(&self.input) || self.input.starts_with(&output))
@@ -226,7 +205,7 @@ impl SitePlan {
     }
 }
 
-pub fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError> {
+fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError> {
     let input = fs::canonicalize(input).map_err(|error| io_error(input, error))?;
     if !input.is_dir() {
         return Err(SiteError::NotADirectory(input));
@@ -241,12 +220,8 @@ pub fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteE
         .map(|path| fs::metadata(path).map_or(0, |meta| meta.len()))
         .sum();
 
-    let licenses = if options.strip_licenses {
-        Licenses::Strip
-    } else {
-        Licenses::Keep
-    };
-    let tuning = options.compression.tuning();
+    let licenses = options.licenses();
+    let tuning = options.tuning;
     let keys: BTreeSet<String> = sources.keys().cloned().collect();
     let read_text = |key: &str| fs::read_to_string(&sources[key]);
 
@@ -591,16 +566,13 @@ pub fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteE
         };
         files.push(SiteFile {
             path: PathBuf::from(key),
-            kind: file_kind(key),
             size,
             content,
         });
     }
     for (key, bytes) in added {
-        let kind = file_kind(&key);
         files.push(SiteFile {
             path: PathBuf::from(key),
-            kind,
             size: bytes.len() as u64,
             content: SiteContent::Bytes(bytes),
         });
@@ -759,8 +731,7 @@ fn renamed_images(
                     .or_else(|| Some(value.to_string()))
             }),
             transform: Transform::ReencodedImage,
-            rule: Rule::from(Transform::ReencodedImage),
-            target: Target::Resource(tag.label().to_string()),
+            target: tag.label().to_string(),
         })
         .collect()
 }
@@ -787,8 +758,7 @@ fn versioned_stylesheets(
                     .replace('"', "&quot;")
                     .replace('\'', "&#39;"),
                 transform: Transform::PrunedStylesheet,
-                rule: Rule::from(Transform::PrunedStylesheet),
-                target: Target::Resource(key),
+                target: key,
             })
         })
         .collect()
@@ -851,7 +821,7 @@ fn optimize_stylesheet(
         false,
         licenses,
         options.cache_directory.as_deref(),
-        options.compression.tuning(),
+        options.tuning,
     );
     let applied = Edits::new(edits).apply(&wrapped);
     applied
@@ -1097,29 +1067,6 @@ fn is_convertible_font(key: &str) -> bool {
         .any(|ext| lower.ends_with(ext))
 }
 
-fn file_kind(key: &str) -> SiteFileKind {
-    let lower = key.to_ascii_lowercase();
-    if is_page(key) {
-        SiteFileKind::Page
-    } else if lower.ends_with(".css") {
-        SiteFileKind::Stylesheet
-    } else if lower.ends_with(".js") {
-        SiteFileKind::Script
-    } else if [".woff", ".woff2", ".ttf", ".otf"]
-        .iter()
-        .any(|ext| lower.ends_with(ext))
-    {
-        SiteFileKind::Font
-    } else if [".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif"]
-        .iter()
-        .any(|ext| lower.ends_with(ext))
-    {
-        SiteFileKind::Image
-    } else {
-        SiteFileKind::Other
-    }
-}
-
 fn woff2_name(reference: &str) -> String {
     renamed_value(reference, "woff2")
 }
@@ -1357,5 +1304,39 @@ fn remove_tree(path: &Path) -> Result<(), SiteError> {
         Ok(_) => fs::remove_file(path).map_err(|error| io_error(path, error)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(io_error(path, error)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_write_leaves_the_output_and_no_staging_directory() {
+        let root = std::env::temp_dir().join(format!("octavo-failed-write-{}", std::process::id()));
+        let (input, output) = (root.join("input"), root.join("output"));
+        fs::create_dir_all(&input).unwrap();
+        fs::create_dir_all(&output).unwrap();
+        fs::write(input.join("index.html"), "<html><p>x</p></html>").unwrap();
+        fs::write(input.join("data.json"), "{}").unwrap();
+        fs::write(output.join("marker.txt"), "keep me").unwrap();
+        let plan = plan_directory(&input, &Options::default()).unwrap();
+        fs::remove_file(input.join("data.json")).unwrap();
+        let error = plan.write(&output).unwrap_err();
+        let left = |directory: &Path| {
+            let mut names: Vec<_> = fs::read_dir(directory)
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+                .collect();
+            names.sort();
+            names
+        };
+        let (beside, inside) = (left(&root), left(&output));
+        let marker = fs::read(output.join("marker.txt")).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+        assert!(matches!(error, SiteError::Io { .. }), "{error:?}");
+        assert_eq!(beside, ["input", "output"]);
+        assert_eq!(inside, ["marker.txt"]);
+        assert_eq!(marker, b"keep me");
     }
 }

@@ -1,5 +1,5 @@
 use crate::{
-    Rule, Target, Transform, data,
+    Transform, data,
     html::{self, AttrName, Element, Tag},
     words::Words,
 };
@@ -10,8 +10,7 @@ pub(crate) struct Edit {
     pub(crate) span: Range<usize>,
     pub(crate) text: String,
     pub(crate) transform: Transform,
-    pub(crate) target: Target,
-    pub(crate) rule: Rule,
+    pub(crate) target: String,
 }
 
 impl Edit {
@@ -20,49 +19,30 @@ impl Edit {
     }
 }
 
-pub(crate) struct SkippedEdit {
-    pub(crate) transform: Transform,
-    pub(crate) target: Target,
-    pub(crate) winner: Transform,
-    pub(crate) rule: Rule,
-}
-
-pub(crate) struct Edits {
-    items: Vec<Edit>,
-    skipped: Vec<SkippedEdit>,
-}
+pub(crate) struct Edits(Vec<Edit>);
 
 impl Edits {
     pub(crate) fn new(mut edits: Vec<Edit>) -> Edits {
         edits.sort_by_key(|edit| edit.span.start);
-        let mut items: Vec<Edit> = Vec::with_capacity(edits.len());
-        let mut skipped: Vec<SkippedEdit> = Vec::new();
-        for edit in edits {
-            match items.last() {
-                Some(last) if edit.span.start < last.span.end => skipped.push(SkippedEdit {
-                    transform: edit.transform,
-                    target: edit.target,
-                    winner: last.transform,
-                    rule: edit.rule,
-                }),
-                _ => items.push(edit),
+        let mut end = 0;
+        edits.retain(|edit| {
+            let is_free = end <= edit.span.start;
+            if is_free {
+                end = edit.span.end;
             }
-        }
-        Edits { items, skipped }
+            is_free
+        });
+        Edits(edits)
     }
 
     pub(crate) fn kept(&self) -> &[Edit] {
-        &self.items
-    }
-
-    pub(crate) fn skipped(&self) -> &[SkippedEdit] {
-        &self.skipped
+        &self.0
     }
 
     pub(crate) fn apply(&self, src: &str) -> String {
         let mut out = String::with_capacity(src.len());
         let mut at = 0;
-        for edit in &self.items {
+        for edit in &self.0 {
             out.push_str(&src[at..edit.span.start]);
             out.push_str(&edit.text);
             at = edit.span.end;
@@ -179,20 +159,18 @@ impl<'a> Doc<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Target;
 
     fn edit(span: Range<usize>, text: &str, transform: Transform) -> Edit {
         Edit {
             span,
             text: text.to_string(),
             transform,
-            target: Target::Resource("x".to_string()),
-            rule: Rule::from(transform),
+            target: "x".to_string(),
         }
     }
 
     #[test]
-    fn two_overlapping_edits_report_the_one_that_lost() {
+    fn the_later_of_two_overlapping_edits_is_dropped() {
         let src = "0123456789ab";
         let edits = Edits::new(vec![
             edit(0..6, "a", Transform::MinifiedScript),
@@ -204,11 +182,6 @@ mod tests {
             kept,
             [Transform::MinifiedScript, Transform::RecompressedPng]
         );
-        assert_eq!(edits.skipped().len(), 1);
-        let skipped = &edits.skipped()[0];
-        assert_eq!(skipped.transform, Transform::PrunedStylesheet);
-        assert_eq!(skipped.target.to_string(), "x");
-        assert_eq!(skipped.winner, Transform::MinifiedScript);
         let out = edits.apply(src);
         assert_eq!(out, "a678c");
         let delta: isize = edits
@@ -226,15 +199,7 @@ mod tests {
             edit(2..4, "y", Transform::MinifiedScript),
         ]);
         assert_eq!(edits.kept().len(), 1);
-        assert_eq!(
-            edits
-                .skipped()
-                .iter()
-                .map(|edit| edit.transform)
-                .collect::<Vec<_>>(),
-            [Transform::MinifiedScript]
-        );
-        assert_eq!(edits.skipped()[0].winner, Transform::DeadLibrary);
+        assert_eq!(edits.kept()[0].transform, Transform::DeadLibrary);
         assert_eq!(edits.apply("abcdef"), "abxef");
     }
 }

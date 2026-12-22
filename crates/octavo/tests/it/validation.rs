@@ -1,13 +1,16 @@
 use crate::common::{optimized, page};
-use octavo::{Error, Mode, Options, Url, Warning, optimize, simplify};
+use octavo::{Error, Mode, Options, Url, Warning, optimize};
 
 #[test]
 fn text_that_is_not_html_is_rejected() {
     assert_eq!(
-        optimize("just some words", Mode::Serve).unwrap_err(),
+        optimize("just some words", &Options::new(Mode::Serve)).unwrap_err(),
         Error::NotHtml
     );
-    assert_eq!(optimize("", Mode::Serve).unwrap_err(), Error::NotHtml);
+    assert_eq!(
+        optimize("", &Options::new(Mode::Serve)).unwrap_err(),
+        Error::NotHtml
+    );
 }
 
 #[test]
@@ -16,7 +19,8 @@ fn documents_linking_local_files_are_rejected_with_the_links() {
         "<link rel=\"stylesheet\" href=\"site_libs/bootstrap.min.css\"><script src=\"site_libs/quarto.js\"></script>",
         "<img src=\"figure.png\">",
     );
-    let Error::NotSelfContained(links) = optimize(&src, Mode::Serve).unwrap_err() else {
+    let Error::NotSelfContained(links) = optimize(&src, &Options::new(Mode::Serve)).unwrap_err()
+    else {
         panic!("expected NotSelfContained");
     };
     let links: Vec<&str> = links.iter().map(Url::as_str).collect();
@@ -33,7 +37,9 @@ fn documents_linking_local_files_are_rejected_with_the_links() {
 #[test]
 fn the_error_names_the_problem_and_the_fix() {
     let src = page("<script src=\"a.js\"></script>", "");
-    let message = optimize(&src, Mode::Serve).unwrap_err().to_string();
+    let message = optimize(&src, &Options::new(Mode::Serve))
+        .unwrap_err()
+        .to_string();
     assert!(
         message.contains("a.js") && message.contains("embed-resources"),
         "{message}"
@@ -68,18 +74,6 @@ fn remote_resources_only_warn() {
             .to_string()
             .contains("https://cdn.example.com/lib.js")
     }));
-}
-
-#[test]
-fn simplified_exposes_the_same_warnings_as_the_output() {
-    let src = page(
-        "<script src=\"https://cdn.example.com/lib.js\"></script>",
-        "<p>hi",
-    );
-    let simplified = simplify(&src, Options::default()).expect("supported");
-    assert_eq!(simplified.warnings().len(), 1);
-    let out = simplified.pack(Mode::Serve);
-    assert_eq!(out.warnings.as_slice(), simplified.warnings());
 }
 
 #[test]

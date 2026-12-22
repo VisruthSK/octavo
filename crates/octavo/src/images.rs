@@ -1,5 +1,5 @@
 use crate::{
-    ImageEncoding, ImageFormat, Rule, Target, Transform, Tuning,
+    ImageEncoding, ImageFormat, Transform, Tuning,
     data::{self, Mime},
     doc::{Doc, Edit},
     html::{AttrName, Element, Tag},
@@ -166,12 +166,7 @@ pub(crate) fn stage(
                 } else {
                     Transform::NormalizedDataUrl
                 },
-                target: Target::Resource(tag.label().to_string()),
-                rule: if lossy.is_some() {
-                    Rule::ImageReencoded
-                } else {
-                    Rule::PngRecompressed
-                },
+                target: tag.label().to_string(),
             }
         })
         .filter(Edit::shrinks)

@@ -1,5 +1,5 @@
 use crate::{
-    Library, Licenses, Options, Rule, Target, Transform, cache, css,
+    Licenses, Options, Transform, cache, css,
     doc::{Doc, Edit, Edits},
     html::{AttrName, Element, Tag},
     images,
@@ -88,7 +88,7 @@ fn stage(page: Page, site: &Site) -> Staged {
     let doc = Doc::new(page.text);
     let removals = dead_libraries(&doc, page.key, site);
     let removed: Vec<Range<usize>> = removals.iter().map(|edit| edit.span.clone()).collect();
-    let tuning = site.options.compression.tuning();
+    let tuning = site.options.tuning;
     let scripts = js::stage(&doc, &removed, site.licenses);
     let (styles, _) = css::stage(
         &doc,
@@ -102,11 +102,7 @@ fn stage(page: Page, site: &Site) -> Staged {
         &doc,
         site.options.images,
         tuning,
-        (!site.options.keep_png).then(|| {
-            site.options
-                .image_memory
-                .unwrap_or(Options::DEFAULT_IMAGE_MEMORY)
-        }),
+        site.options.webp_memory(),
         false,
     );
     let shareable = shareable_scripts(&doc, page.key, site.keys, &removed, &scripts);
@@ -141,11 +137,11 @@ fn dead_libraries(doc: &Doc, page: &str, site: &Site) -> Vec<Edit> {
     let Some(scripts) = scripts else {
         return Vec::new();
     };
-    let named_indirectly = |library: Library| {
+    let named_indirectly = |global: &str| {
         site.scripts
             .iter()
             .filter(|(key, _)| !site.loaded.contains(*key))
-            .any(|(_, text)| text.contains(library.name()))
+            .any(|(_, text)| text.contains(global))
     };
     quarto::dead_libraries(&scripts, &doc.markup(), named_indirectly)
 }
@@ -218,7 +214,6 @@ fn link(script: &Shareable, shared: &BTreeMap<String, String>) -> Option<Edit> {
             script.prefix.replace('"', "&quot;"),
         ),
         transform: Transform::MinifiedScript,
-        target: Target::Resource(key.clone()),
-        rule: Rule::ScriptMinified,
+        target: key.clone(),
     })
 }

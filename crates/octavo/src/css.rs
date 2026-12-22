@@ -1,5 +1,5 @@
 use crate::{
-    Licenses, Rule, Target, Transform, Tuning,
+    Licenses, Transform, Tuning,
     data::{self, Mime},
     doc::{Doc, Edit},
     fonts,
@@ -602,8 +602,7 @@ pub(crate) fn stage(
                 span,
                 text,
                 transform: Transform::PrunedStylesheet,
-                target: Target::Resource(tag.label().to_string()),
-                rule: Rule::StylesheetPruned,
+                target: tag.label().to_string(),
             })
         })
         .filter(Edit::shrinks)

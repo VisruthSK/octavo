@@ -5,36 +5,6 @@ use base64::{
 use cssparser::{ParseError, Parser, ParserInput, Token};
 use std::{borrow::Cow, collections::BTreeMap};
 
-#[doc = "Compares decoded data URL payloads."]
-pub struct Base64;
-
-#[doc = "Checks that only redundant default type attributes are removed."]
-pub struct DefaultAttr;
-
-impl super::Oracle<String> for DefaultAttr {
-    fn equivalent(&self, original: &String, candidate: &String) -> bool {
-        default_attr(original, candidate)
-    }
-}
-
-#[doc = "Checks that attribute quote normalisation preserves identical tag element and attribute names and values."]
-pub struct AttrQuotes;
-
-impl super::Oracle<String> for AttrQuotes {
-    fn equivalent(&self, original: &String, candidate: &String) -> bool {
-        attr_quotes(original, candidate)
-    }
-}
-
-#[doc = "Checks that JavaScript code produces an identical token stream."]
-pub struct JsTokenStream;
-
-impl super::Oracle<String> for JsTokenStream {
-    fn equivalent(&self, original: &String, candidate: &String) -> bool {
-        js_token_stream(original, candidate)
-    }
-}
-
 fn unwrap_block<'a>(statement: &mut oxc::ast::ast::Statement<'a>) {
     if let oxc::ast::ast::Statement::BlockStatement(block) = statement
         && block.body.len() == 1
@@ -129,7 +99,7 @@ impl<'a> oxc::ast_visit::VisitMut<'a> for PlainStrings<'a> {
     }
 }
 
-pub fn js_token_stream(original: &str, candidate: &str) -> bool {
+pub(super) fn js_token_stream(original: &str, candidate: &str) -> bool {
     use oxc::ast_visit::VisitMut;
     use oxc::span::ContentEq;
     let parse_equal = |source_type: oxc::span::SourceType| {
@@ -166,7 +136,7 @@ pub fn js_token_stream(original: &str, candidate: &str) -> bool {
         || parse_equal(oxc::span::SourceType::mjs())
 }
 
-pub fn attr_quotes(original: &str, candidate: &str) -> bool {
+pub(super) fn attr_quotes(original: &str, candidate: &str) -> bool {
     let scan_orig = crate::html::scan(original);
     let scan_cand = crate::html::scan(candidate);
     let (Some(orig_tag), Some(cand_tag)) = (scan_orig.tags.first(), scan_cand.tags.first()) else {
@@ -188,7 +158,7 @@ pub fn attr_quotes(original: &str, candidate: &str) -> bool {
         .all(|(a, b)| a.name == b.name && a.value == b.value)
 }
 
-pub fn default_attr(original: &str, candidate: &str) -> bool {
+pub(super) fn default_attr(original: &str, candidate: &str) -> bool {
     let scan_orig = crate::html::scan(original);
     let scan_cand = crate::html::scan(candidate);
     let (Some(orig_tag), Some(cand_tag)) = (scan_orig.tags.first(), scan_cand.tags.first()) else {
@@ -235,48 +205,6 @@ pub fn default_attr(original: &str, candidate: &str) -> bool {
         }
 }
 
-impl super::Oracle<String> for Base64 {
-    fn equivalent(&self, original: &String, candidate: &String) -> bool {
-        base64(original, candidate)
-    }
-}
-
-#[doc = "Checks that a font `src` list only lost entries that repeat an earlier entry exactly."]
-pub struct FontSources;
-
-impl super::Oracle<String> for FontSources {
-    fn equivalent(&self, original: &String, candidate: &String) -> bool {
-        font_sources(original, candidate)
-    }
-}
-
-#[doc = "Compares decoded payloads of data URLs that are not base64."]
-pub struct PercentData;
-
-impl super::Oracle<String> for PercentData {
-    fn equivalent(&self, original: &String, candidate: &String) -> bool {
-        percent_data(original, candidate)
-    }
-}
-
-#[doc = "Compares decoded sfnt tables."]
-pub struct Font;
-
-impl super::Oracle<Vec<u8>> for Font {
-    fn equivalent(&self, original: &Vec<u8>, candidate: &Vec<u8>) -> bool {
-        font(original, candidate)
-    }
-}
-
-#[doc = "Compares CSS token streams conservatively."]
-pub struct Css;
-
-impl super::Oracle<String> for Css {
-    fn equivalent(&self, original: &String, candidate: &String) -> bool {
-        css(original, candidate)
-    }
-}
-
 fn number_key(raw: &str, integer: bool) -> Option<String> {
     let bytes = raw.as_bytes();
     let mut at = usize::from(matches!(bytes.first(), Some(b'+' | b'-')));
@@ -321,15 +249,6 @@ fn number_key(raw: &str, integer: bool) -> Option<String> {
     Some(format!(
         "number:{sign}:{trimmed}:{scale}:{integer}:{unit_key}"
     ))
-}
-
-#[doc = "Compares lossless image pixels and rendering metadata."]
-pub struct Image;
-
-impl super::Oracle<Vec<u8>> for Image {
-    fn equivalent(&self, original: &Vec<u8>, candidate: &Vec<u8>) -> bool {
-        image(original, candidate)
-    }
 }
 
 type PngChunk = ([u8; 4], Vec<u8>);
@@ -430,7 +349,7 @@ pub(crate) fn png_recompress_eligible(bytes: &[u8]) -> bool {
 }
 
 #[doc = "Checks decoded pixels, PNG depth and color type, and rendering metadata."]
-pub fn image(input: &[u8], output: &[u8]) -> bool {
+pub(super) fn image(input: &[u8], output: &[u8]) -> bool {
     let png_a = png_metadata(input);
     let png_b = png_metadata(output);
     if let (Some(a), Some(b)) = (&png_a, &png_b) {
@@ -681,7 +600,7 @@ fn reduce_css_rules(source: &str) -> Option<(String, usize)> {
 }
 
 #[doc = "Checks whether two stylesheets have the same conservative token stream."]
-pub fn css(input: &str, output: &str) -> bool {
+pub(super) fn css(input: &str, output: &str) -> bool {
     if input == output {
         return true;
     }
@@ -712,7 +631,7 @@ pub fn css(input: &str, output: &str) -> bool {
 }
 
 #[doc = "Checks that two data URLs have equal decoded payloads."]
-pub fn base64(input: &str, output: &str) -> bool {
+pub(super) fn base64(input: &str, output: &str) -> bool {
     let decode = |s: &str| {
         let (header, body) = s.split_once(',')?;
         if !header.get(..5)?.eq_ignore_ascii_case("data:")
@@ -755,7 +674,7 @@ pub fn base64(input: &str, output: &str) -> bool {
 }
 
 #[doc = "Checks that two non-base64 data URLs have the same header, the same fragment and the same percent-decoded payload, and that the candidate only uses characters that are safe in every attribute and CSS url() context."]
-pub fn percent_data(input: &str, output: &str) -> bool {
+pub(super) fn percent_data(input: &str, output: &str) -> bool {
     let parts = |s: &str| {
         let (header, body) = s.split_once(',')?;
         if !header.get(..5)?.eq_ignore_ascii_case("data:")
@@ -840,7 +759,7 @@ fn split_top_level_commas(list: &str) -> Option<Vec<&str>> {
 }
 
 #[doc = "Checks that the candidate `src` list is the original list without the entries that repeat an earlier entry exactly, and that it keeps at least one entry."]
-pub fn font_sources(original: &str, candidate: &str) -> bool {
+pub(super) fn font_sources(original: &str, candidate: &str) -> bool {
     let (Some(before), Some(after)) = (
         split_top_level_commas(original),
         split_top_level_commas(candidate),
@@ -897,7 +816,7 @@ fn tables(bytes: &[u8]) -> Option<SfntTables<'_>> {
 }
 
 #[doc = "Checks that two font containers decode to the same sfnt tables."]
-pub fn font(input: &[u8], output: &[u8]) -> bool {
+pub(super) fn font(input: &[u8], output: &[u8]) -> bool {
     let Some(a) = sfnt(input) else { return false };
     let Some(b) = sfnt(output) else { return false };
     if a.get(..12) != b.get(..12) {
@@ -973,11 +892,6 @@ mod tests {
             "data:text/html;base64,YQ=="
         ));
         assert!(!base64("data:;base64,YQ===", "data:;base64,YQ=="));
-        let original = "data:;base64,YQ==".to_string();
-        let proven =
-            super::super::adopt(original.clone(), "data:;base64,Yg==".to_string(), &Base64);
-        assert!(proven.rejected());
-        assert_eq!(proven.into_inner(), original);
     }
 
     #[test]
@@ -1197,11 +1111,6 @@ b"
         assert!(!attr_quotes("not a tag", r#"<div id="a">"#));
         assert!(!attr_quotes("", r#"<div id="a">"#));
         assert!(!attr_quotes(r#"<div id="a">"#, ""));
-        let original = r#"<img src="foo.png">"#.to_string();
-        let candidate = r#"<img src="bar.png">"#.to_string();
-        let proven = super::super::adopt(original.clone(), candidate, &AttrQuotes);
-        assert!(proven.rejected());
-        assert_eq!(proven.into_inner(), original);
     }
 
     #[test]
@@ -1240,10 +1149,5 @@ b"
         ));
         assert!(!js_token_stream("x + + y;", "x++y;"));
         assert!(!js_token_stream("x - - y;", "x--y;"));
-        let original = "const x = 1;".to_string();
-        let candidate = "const x = 2;".to_string();
-        let proven = super::super::adopt(original.clone(), candidate, &JsTokenStream);
-        assert!(proven.rejected());
-        assert_eq!(proven.into_inner(), original);
     }
 }

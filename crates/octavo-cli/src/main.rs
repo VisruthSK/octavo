@@ -6,8 +6,8 @@ use clap::{
 };
 use indicatif::{ProgressBar, ProgressStyle};
 use octavo::{
-    Compression, Error as OctavoError, ImageEncoding, ImageFormat, Loaded, Mode, Options, Quality,
-    Resources, SiteKind, Transform, Tuning, Warning, embed_resources, optimize_directory, simplify,
+    Error as OctavoError, ImageEncoding, ImageFormat, Loaded, Mode, Options, Quality, Resources,
+    SiteKind, Transform, Tuning, Warning, embed_resources, optimize, optimize_directory,
 };
 use std::{
     collections::{BTreeMap, HashSet},
@@ -367,7 +367,7 @@ fn main() -> ExitCode {
         encoding.max_side = max_image_side.or(encoding.max_side);
         encoding
     });
-    let mut options = Options::default();
+    let mut options = Options::new(level.unwrap_or_default());
     options.images = images;
     options.subset_text_fonts = !no_subset_fonts;
     options.strip_licenses = strip_licenses;
@@ -378,29 +378,24 @@ fn main() -> ExitCode {
     } else {
         cache_dir.or_else(default_cache_dir)
     };
-    options.compression = if maximum {
-        Compression::Maximum
-    } else if woff2_quality.is_some() || png_preset.is_some() || brotli_quality.is_some() {
+    options.tuning = if maximum {
+        Tuning::MAXIMUM
+    } else {
         let mut tuning = Tuning::BALANCED;
-        tuning.woff2_quality = woff2_quality.unwrap_or(Tuning::BALANCED.woff2_quality);
+        tuning.woff2_quality = woff2_quality.unwrap_or(tuning.woff2_quality);
         tuning.png_preset = png_preset;
         tuning.brotli_quality = brotli_quality;
-        Compression::Custom(tuning)
-    } else {
-        Compression::Balanced
+        tuning
     };
-    let requested_level = level;
-    let level = level.unwrap_or_default();
     let fetch_policy = if no_fetch {
         FetchPolicy::Offline
     } else {
         FetchPolicy::Fetch
     };
     let result = if input.is_dir() {
-        if requested_level.is_some_and(|requested| requested != Mode::Serve) {
+        if let Some(level) = level.filter(|level| *level != Mode::Serve) {
             Err(format!(
-                "--level {} works on one file, not a directory",
-                level
+                "--level {level} works on one file, not a directory"
             ))
         } else if audit_only {
             Err("--audit works on one file, not a directory".to_string())
@@ -408,17 +403,10 @@ fn main() -> ExitCode {
             run_site(&input, output, &options, in_place)
         }
     } else if audit_only {
-        audit(&input, level, options, &resource_path, fetch_policy)
+        audit(&input, &options, &resource_path, fetch_policy)
     } else {
         let output = output.unwrap_or_else(|| input.with_extension("min.html"));
-        run(
-            &input,
-            &output,
-            level,
-            options,
-            &resource_path,
-            fetch_policy,
-        )
+        run(&input, &output, &options, &resource_path, fetch_policy)
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -460,16 +448,12 @@ struct Savings {
 
 fn audit(
     input: &Path,
-    level: Mode,
-    mut options: Options,
+    options: &Options,
     resource_paths: &[PathBuf],
     fetch: FetchPolicy,
 ) -> Result<(), String> {
     let (src, _) = prepare(input, read(input)?, resource_paths, fetch);
-    options.exact = level == Mode::Exact;
-    let out = simplify(&src, options)
-        .map_err(|error| failure(input, &error))?
-        .pack(level);
+    let out = optimize(&src, options).map_err(|error| failure(input, &error))?;
     warn(&out.warnings);
     let mut totals: BTreeMap<Transform, Savings> = BTreeMap::new();
     for step in &out.applied {
@@ -493,7 +477,8 @@ fn audit(
     }
     println!(
         "
-{level} level: {}",
+{} level: {}",
+        options.mode,
         summary(src.len(), out.html.len())
     );
     Ok(())
@@ -608,8 +593,7 @@ fn site_kind_name(kind: SiteKind) -> &'static str {
 fn run(
     input: &Path,
     output: &Path,
-    level: Mode,
-    mut options: Options,
+    options: &Options,
     resource_paths: &[PathBuf],
     fetch: FetchPolicy,
 ) -> Result<(), String> {
@@ -619,13 +603,11 @@ fn run(
     let progress = spinner();
     progress.set_message("reading the page");
     let (src, linked) = prepare(input, original, resource_paths, fetch);
-    options.exact = level == Mode::Exact;
     progress.set_message("optimizing");
-    let simplified = simplify(&src, options).map_err(|error| failure(input, &error))?;
-    progress.set_message(format!("packing ({level})"));
-    let candidate = simplified.pack(level).html;
+    let out = optimize(&src, options).map_err(|error| failure(input, &error))?;
     progress.finish_and_clear();
-    warn(simplified.warnings());
+    warn(&out.warnings);
+    let candidate = out.html;
     if candidate.len() >= src.len() && linked.is_none() {
         if !same_file(input, output) {
             write(output, &src)?;
@@ -652,7 +634,7 @@ fn run(
     println!(
         "{} {DIM}[{}, {:.1?}{embedded}]{DIM:#} {}",
         output.display(),
-        level,
+        options.mode,
         started.elapsed(),
         summary(before, text.len())
     );

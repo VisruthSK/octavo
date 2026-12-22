@@ -1,11 +1,10 @@
-#[doc = "Independent checks for exact transformations."]
-pub mod oracle;
+pub(crate) mod oracle;
 
 #[cfg(test)]
 mod corpus;
 
 use crate::{
-    Options, Rule, Target, Transform, Warning, data,
+    Options, Transform, Warning, data,
     doc::{Doc, Edit},
     fonts,
     html::{AttrName, Element, Tag},
@@ -14,7 +13,7 @@ use crate::{
 use base64::{Engine, engine::general_purpose::STANDARD};
 use cssparser::{ParseError, Parser, ParserInput, Token};
 use rayon::prelude::*;
-use std::{borrow::Borrow, ops::Range};
+use std::ops::Range;
 
 fn urls<'i>(
     parser: &mut Parser<'i, '_>,
@@ -298,7 +297,7 @@ fn css_rewrites<'i>(
 fn stylesheet(
     doc: &Doc,
     span: Range<usize>,
-    target: Target,
+    target: String,
     options: &Options,
     remove_rules: bool,
     edits: &mut Vec<Edit>,
@@ -356,7 +355,7 @@ fn stylesheet(
         cursor = range.end;
     }
     candidate.push_str(&source[cursor..]);
-    if prove(source, candidate, oracle::css).rejected() {
+    if !oracle::css(source, &candidate) {
         warnings.push(Warning::OracleRejected {
             transform: Transform::MinifiedStylesheet,
             target,
@@ -368,7 +367,6 @@ fn stylesheet(
             span: span.start + range.start..span.start + range.end,
             text: text.to_string(),
             transform,
-            rule: Rule::from(transform),
             target: target.clone(),
         });
     }
@@ -385,13 +383,13 @@ struct ResourceContext<'a> {
 fn consider(
     doc: &Doc,
     span: Range<usize>,
-    target: Target,
+    target: String,
     context: ResourceContext<'_>,
     options: &Options,
     edits: &mut Vec<Edit>,
     warnings: &mut Vec<Warning>,
 ) {
-    let tuning = options.compression.tuning();
+    let tuning = options.tuning;
     let cache = options.cache_directory.as_deref();
     let value = &doc.src()[span.clone()];
     if context.image
@@ -408,15 +406,15 @@ fn consider(
             } else {
                 Transform::RecompressedPng
             };
-            let proven = prove(decoded.bytes.as_slice(), candidate, oracle::image);
-            if proven.rejected() {
+            let is_proven = oracle::image(&decoded.bytes, &candidate);
+            if !is_proven {
                 warnings.push(Warning::OracleRejected {
                     transform,
                     target: target.clone(),
                 });
                 continue;
             }
-            let text = data::encode_base64(mime, &proven.into_inner());
+            let text = data::encode_base64(mime, &candidate);
             if text.len() < span.len()
                 && best
                     .as_ref()
@@ -430,7 +428,6 @@ fn consider(
                 span,
                 text,
                 transform,
-                rule: Rule::from(transform),
                 target,
             });
             return;
@@ -455,8 +452,8 @@ fn consider(
         && let Some(encoded) = fonts::exact_transcode(&decoded.bytes, tuning, cache)
         && encoded.len() < decoded.bytes.len()
     {
-        let proven = prove(decoded.bytes.as_slice(), encoded, oracle::font);
-        if proven.rejected() {
+        let is_proven = oracle::font(&decoded.bytes, &encoded);
+        if !is_proven {
             warnings.push(Warning::OracleRejected {
                 transform: Transform::ReencodedFont,
                 target,
@@ -478,7 +475,7 @@ fn consider(
             } else {
                 return;
             };
-            let uri = format!("{}{}", prefix, STANDARD.encode(proven.into_inner()));
+            let uri = format!("{}{}", prefix, STANDARD.encode(encoded));
             let (span, text) = if let Some((hint_span, _)) = context
                 .hint
                 .filter(|(_, kind)| !kind.eq_ignore_ascii_case("woff2"))
@@ -493,7 +490,6 @@ fn consider(
                     span,
                     text,
                     transform: Transform::ReencodedFont,
-                    rule: Rule::from(Transform::ReencodedFont),
                     target,
                 });
             }
@@ -501,8 +497,8 @@ fn consider(
         }
     }
     if let Some(candidate) = data::normalize_text(value) {
-        let proven = prove(value, candidate, oracle::percent_data);
-        if proven.rejected() {
+        let is_proven = oracle::percent_data(value, &candidate);
+        if !is_proven {
             warnings.push(Warning::OracleRejected {
                 transform: Transform::NormalizedDataUrl,
                 target,
@@ -510,9 +506,8 @@ fn consider(
         } else {
             edits.push(Edit {
                 span,
-                text: proven.into_inner(),
+                text: candidate,
                 transform: Transform::NormalizedDataUrl,
-                rule: Rule::from(Transform::NormalizedDataUrl),
                 target,
             });
         }
@@ -524,8 +519,8 @@ fn consider(
     if candidate.len() >= span.len() {
         return;
     }
-    let proven = prove(value, candidate, oracle::base64);
-    if proven.rejected() {
+    let is_proven = oracle::base64(value, &candidate);
+    if !is_proven {
         warnings.push(Warning::OracleRejected {
             transform: Transform::NormalizedDataUrl,
             target,
@@ -533,9 +528,8 @@ fn consider(
     } else {
         edits.push(Edit {
             span,
-            text: proven.into_inner(),
+            text: candidate,
             transform: Transform::NormalizedDataUrl,
-            rule: Rule::from(Transform::NormalizedDataUrl),
             target,
         });
     }
@@ -764,9 +758,9 @@ fn deduplicate_font_sources(doc: &Doc, edits: &mut Vec<Edit>, warnings: &mut Vec
                     .join(",")
             };
             let all: Vec<&String> = finals.iter().collect();
-            let proven = adopt(joined(&all), joined(&kept), &oracle::FontSources);
-            let target = Target::Resource(tag.label().to_string());
-            if proven.rejected() {
+            let is_proven = oracle::font_sources(&joined(&all), &joined(&kept));
+            let target = tag.label().to_string();
+            if !is_proven {
                 warnings.push(Warning::OracleRejected {
                     transform: Transform::DeduplicatedFontSource,
                     target,
@@ -783,7 +777,6 @@ fn deduplicate_font_sources(doc: &Doc, edits: &mut Vec<Edit>, warnings: &mut Vec
                     span: range,
                     text: String::new(),
                     transform: Transform::DeduplicatedFontSource,
-                    rule: Rule::from(Transform::DeduplicatedFontSource),
                     target: target.clone(),
                 });
             }
@@ -795,7 +788,7 @@ fn deduplicate_font_sources(doc: &Doc, edits: &mut Vec<Edit>, warnings: &mut Vec
 fn nested_stylesheet(
     value: &str,
     span: Range<usize>,
-    target: Target,
+    target: String,
     options: &Options,
     edits: &mut Vec<Edit>,
     warnings: &mut Vec<Warning>,
@@ -861,8 +854,8 @@ fn nested_stylesheet(
     if candidate.len() >= value.len() {
         return false;
     }
-    let proven = adopt(expected, candidate, &oracle::PercentData);
-    if proven.rejected() {
+    let is_proven = oracle::percent_data(&expected, &candidate);
+    if !is_proven {
         warnings.push(Warning::OracleRejected {
             transform: Transform::NormalizedDataUrl,
             target,
@@ -871,9 +864,8 @@ fn nested_stylesheet(
     }
     edits.push(Edit {
         span,
-        text: proven.into_inner(),
+        text: candidate,
         transform: Transform::NormalizedDataUrl,
-        rule: Rule::from(Transform::NormalizedDataUrl),
         target,
     });
     true
@@ -881,13 +873,7 @@ fn nested_stylesheet(
 
 pub(crate) fn stage(doc: &Doc, options: &Options) -> (Vec<Edit>, Vec<Warning>) {
     let scripted = doc.tags().iter().any(|tag| tag.element == Element::Script);
-    let budget = (!options.keep_png).then(|| {
-        MemoryBudget::new(
-            options
-                .image_memory
-                .unwrap_or(Options::DEFAULT_IMAGE_MEMORY),
-        )
-    });
+    let budget = options.webp_memory().map(MemoryBudget::new);
     let per_tag: Vec<(Vec<Edit>, Vec<Warning>)> = doc
         .tags()
         .par_iter()
@@ -932,7 +918,7 @@ fn tag_edits(
                     consider(
                         doc,
                         range,
-                        Target::Resource(tag.label().to_string()),
+                        tag.label().to_string(),
                         ResourceContext {
                             in_font: false,
                             unhinted: false,
@@ -956,7 +942,7 @@ fn tag_edits(
         let Some(span) = attr.value_span.clone() else {
             continue;
         };
-        let target = Target::Resource(tag.label().to_string());
+        let target = tag.label().to_string();
         if tag.element == Element::Link
             && attr.name == AttrName::Href
             && nested_stylesheet(
@@ -1008,9 +994,9 @@ fn tag_edits(
         let rel_start = ws_start - tag.span.start;
         let rel_end = attr.span.end - tag.span.start;
         let candidate = format!("{}{}", &open_tag[..rel_start], &open_tag[rel_end..]);
-        let proven = prove(open_tag, candidate, oracle::default_attr);
-        let target = Target::Resource(tag.label().to_string());
-        if proven.rejected() {
+        let is_proven = oracle::default_attr(open_tag, &candidate);
+        let target = tag.label().to_string();
+        if !is_proven {
             warnings.push(Warning::OracleRejected {
                 transform: Transform::StrippedDefaultAttr,
                 target,
@@ -1020,7 +1006,6 @@ fn tag_edits(
                 span: edit_span,
                 text: String::new(),
                 transform: Transform::StrippedDefaultAttr,
-                rule: Rule::from(Transform::StrippedDefaultAttr),
                 target,
             });
         }
@@ -1050,7 +1035,7 @@ fn tag_edits(
             }
         }
         if !cand_attrs.is_empty() {
-            let target = Target::Resource(tag.label().to_string());
+            let target = tag.label().to_string();
             let mut candidate = String::with_capacity(open_tag.len());
             let mut cur = 0;
             for (r_start, r_end, v_span) in &cand_attrs {
@@ -1059,14 +1044,13 @@ fn tag_edits(
                 cur = *r_end;
             }
             candidate.push_str(&open_tag[cur..]);
-            let proven = prove(open_tag, candidate, oracle::attr_quotes);
-            if !proven.rejected() {
+            let is_proven = oracle::attr_quotes(open_tag, &candidate);
+            if is_proven {
                 for (_, _, v_span) in cand_attrs {
                     edits.push(Edit {
                         span: v_span.start - 1..v_span.end + 1,
                         text: doc.src()[v_span.clone()].to_string(),
                         transform: Transform::NormalizedAttrQuotes,
-                        rule: Rule::from(Transform::NormalizedAttrQuotes),
                         target: target.clone(),
                     });
                 }
@@ -1078,8 +1062,8 @@ fn tag_edits(
                         &doc.src()[v_span.clone()],
                         &open_tag[r_end..]
                     );
-                    let proven = prove(open_tag, single_cand, oracle::attr_quotes);
-                    if proven.rejected() {
+                    let is_proven = oracle::attr_quotes(open_tag, &single_cand);
+                    if !is_proven {
                         warnings.push(Warning::OracleRejected {
                             transform: Transform::NormalizedAttrQuotes,
                             target: target.clone(),
@@ -1089,7 +1073,6 @@ fn tag_edits(
                             span: v_span.start - 1..v_span.end + 1,
                             text: doc.src()[v_span.clone()].to_string(),
                             transform: Transform::NormalizedAttrQuotes,
-                            rule: Rule::from(Transform::NormalizedAttrQuotes),
                             target: target.clone(),
                         });
                     }
@@ -1110,9 +1093,9 @@ fn tag_edits(
         ) {
             let code = &doc.src()[body.clone()];
             if let Some(candidate) = minify_script(code) {
-                let proven = prove(code, candidate, oracle::js_token_stream);
-                let target = Target::Resource(tag.label().to_string());
-                if proven.rejected() {
+                let is_proven = oracle::js_token_stream(code, &candidate);
+                let target = tag.label().to_string();
+                if !is_proven {
                     warnings.push(Warning::OracleRejected {
                         transform: Transform::MinifiedScript,
                         target,
@@ -1120,9 +1103,8 @@ fn tag_edits(
                 } else {
                     edits.push(Edit {
                         span: body.clone(),
-                        text: proven.into_inner(),
+                        text: candidate,
                         transform: Transform::MinifiedScript,
-                        rule: Rule::from(Transform::MinifiedScript),
                         target,
                     });
                 }
@@ -1135,7 +1117,7 @@ fn tag_edits(
         stylesheet(
             doc,
             body.clone(),
-            Target::Resource(tag.label().to_string()),
+            tag.label().to_string(),
             options,
             !scripted,
             &mut edits,
@@ -1161,7 +1143,7 @@ fn tag_edits(
                     consider(
                         doc,
                         span,
-                        Target::Resource(tag.label().to_string()),
+                        tag.label().to_string(),
                         ResourceContext {
                             in_font,
                             unhinted,
@@ -1183,59 +1165,10 @@ fn tag_edits(
     (edits, warnings)
 }
 
-#[doc = "An independent equivalence check for a proposed transformation."]
-pub trait Oracle<T> {
-    #[doc = "Returns whether the candidate is equivalent to the original."]
-    fn equivalent(&self, original: &T, candidate: &T) -> bool;
-}
-
-#[doc = "A value selected by an equivalence oracle."]
-pub struct Proven<T> {
-    value: T,
-    rejected: bool,
-}
-
-impl<T> Proven<T> {
-    #[doc = "Returns the selected value."]
-    pub fn into_inner(self) -> T {
-        self.value
-    }
-
-    #[doc = "Returns whether the candidate was rejected."]
-    pub fn rejected(&self) -> bool {
-        self.rejected
-    }
-}
-
-fn prove<B: ToOwned + ?Sized>(
-    original: &B,
-    candidate: B::Owned,
-    equivalent: impl FnOnce(&B, &B) -> bool,
-) -> Proven<B::Owned> {
-    let accepted = equivalent(original, candidate.borrow());
-    Proven {
-        value: if accepted {
-            candidate
-        } else {
-            original.to_owned()
-        },
-        rejected: !accepted,
-    }
-}
-
-#[doc = "Selects the candidate only when the oracle accepts it."]
-pub fn adopt<T>(original: T, candidate: T, oracle: &impl Oracle<T>) -> Proven<T> {
-    let accepted = oracle.equivalent(&original, &candidate);
-    Proven {
-        value: if accepted { candidate } else { original },
-        rejected: !accepted,
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{adopt, oracle};
-    use crate::{Mode, Transform, optimize};
+    use super::oracle;
+    use crate::{Mode, Options, Transform, optimize};
     use base64::{Engine, engine::general_purpose::STANDARD};
     use image::ImageEncoder;
 
@@ -1310,16 +1243,7 @@ mod tests {
         let html = format!(
             "<html><head><style>@font-face{{font-family:a;src:url({data}) format(\"woff2\"),url({data}) format(\"woff2\"),url(other.woff) format(\"woff\")}}@font-face{{font-family:b;src:url({data}) format(\"woff2\"),url({data}) format(\"truetype\")}}</style></head></html>"
         );
-        let out = crate::simplify(
-            &html,
-            crate::Options {
-                exact: true,
-                ..Default::default()
-            },
-        )
-        .unwrap()
-        .pack(Mode::Exact)
-        .html;
+        let out = optimize(&html, &Options::new(Mode::Exact)).unwrap().html;
         assert_eq!(out.matches(data).count(), 3, "{out}");
         assert!(out.contains("url(other.woff)"));
         assert!(out.contains("format(\"truetype\")"));
@@ -1332,16 +1256,7 @@ mod tests {
         let html = format!(
             "<html><head><style>@font-face{{font-family:a;src:url({one}) format(\"woff2\")}}@font-face{{font-family:b;src:url({one}) format(\"woff2\"),url({two}) format(\"woff2\")}}</style></head></html>"
         );
-        let out = crate::simplify(
-            &html,
-            crate::Options {
-                exact: true,
-                ..Default::default()
-            },
-        )
-        .unwrap()
-        .pack(Mode::Exact)
-        .html;
+        let out = optimize(&html, &Options::new(Mode::Exact)).unwrap().html;
         assert_eq!(out.matches(one).count(), 2, "{out}");
         assert_eq!(out.matches(two).count(), 1, "{out}");
     }
@@ -1362,12 +1277,12 @@ mod tests {
             "<html><img src='data:image/png;base64,{}'></html>",
             STANDARD.encode(&png)
         );
-        let options = crate::Options {
-            exact: true,
+        let options = Options {
+            mode: Mode::Exact,
             keep_png: true,
             ..Default::default()
         };
-        let out = crate::simplify(&html, options).unwrap().pack(Mode::Exact);
+        let out = optimize(&html, &options).unwrap();
         assert!(
             out.applied
                 .iter()
@@ -1387,7 +1302,7 @@ mod tests {
             &png,
             &STANDARD.decode(payload).unwrap()
         ));
-        let out = optimize(&html, Mode::Exact).unwrap();
+        let out = optimize(&html, &Options::new(Mode::Exact)).unwrap();
         assert!(
             out.applied
                 .iter()
@@ -1407,11 +1322,16 @@ mod tests {
             &png,
             &STANDARD.decode(payload).unwrap()
         ));
-        assert_eq!(optimize(&out.html, Mode::Exact).unwrap().html, out.html);
+        assert_eq!(
+            optimize(&out.html, &Options::new(Mode::Exact))
+                .unwrap()
+                .html,
+            out.html
+        );
     }
 
     #[test]
-    fn image_oracle_rejection_keeps_original() {
+    fn image_oracle_rejects_a_changed_value() {
         let original = png_image();
         let changed = {
             let mut pixels = image::load_from_memory(&original).unwrap().to_rgba8();
@@ -1422,9 +1342,7 @@ mod tests {
                 .unwrap();
             bytes
         };
-        let proven = super::adopt(original.clone(), changed, &super::oracle::Image);
-        assert!(proven.rejected());
-        assert_eq!(proven.into_inner(), original);
+        assert!(!oracle::image(&original, &changed));
     }
 
     #[test]
@@ -1448,23 +1366,28 @@ mod tests {
     #[test]
     fn exact_normalizes_attribute_base64_and_is_idempotent() {
         let input = "<html><img src='data:image/png;base64,Y Q=='></html>";
-        let output = optimize(input, Mode::Exact).unwrap();
+        let output = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(
             output.html,
             "<html><img src='data:image/png;base64,YQ=='></html>"
         );
         assert_eq!(output.applied[0].transform, Transform::NormalizedDataUrl);
         assert_eq!(
-            optimize(&output.html, Mode::Exact).unwrap().html,
+            optimize(&output.html, &Options::new(Mode::Exact))
+                .unwrap()
+                .html,
             output.html
         );
-        assert_eq!(optimize(input, Mode::Exact).unwrap().html, output.html);
+        assert_eq!(
+            optimize(input, &Options::new(Mode::Exact)).unwrap().html,
+            output.html
+        );
     }
 
     #[test]
     fn exact_preserves_data_url_fragment() {
         let input = "<html><img src='data:image/png;base64,Y Q==#frag'></html>";
-        let output = optimize(input, Mode::Exact).unwrap();
+        let output = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(
             output.html,
             "<html><img src='data:image/png;base64,YQ==#frag'></html>"
@@ -1475,24 +1398,26 @@ mod tests {
     #[test]
     fn exact_keeps_base64_when_padding_would_grow() {
         let input = "<html><img src='data:image/png;base64,YQ'></html>";
-        let output = optimize(input, Mode::Exact).unwrap();
+        let output = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(output.html, input);
     }
 
     #[test]
     fn exact_normalizes_css_urls() {
         let input = "<html><style>a{background:url('data:image/png;base64,Y Q==')}</style></html>";
-        let output = optimize(input, Mode::Exact).unwrap();
+        let output = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(
             output.html,
             "<html><style>a{background:url('data:image/png;base64,YQ==')}</style></html>"
         );
         assert_eq!(
-            optimize(&output.html, Mode::Exact).unwrap().html,
+            optimize(&output.html, &Options::new(Mode::Exact))
+                .unwrap()
+                .html,
             output.html
         );
         let input = "<html><img style=\"background:url('data:image/png;base64,Y Q==')\"></html>";
-        let output = optimize(input, Mode::Exact).unwrap();
+        let output = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(
             output.html,
             "<html><img style=\"background:url('data:image/png;base64,YQ==')\"></html>"
@@ -1502,17 +1427,19 @@ mod tests {
     #[test]
     fn exact_removes_only_safe_css_comments() {
         let html = "<html><style>/*x*/a{content:'/*text*/';color:red}</style></html>";
-        let output = optimize(html, Mode::Exact).unwrap();
+        let output = optimize(html, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(
             output.html,
             "<html><style>a{content:'/*text*/';color:red}</style></html>"
         );
         assert_eq!(
-            optimize(&output.html, Mode::Exact).unwrap().html,
+            optimize(&output.html, &Options::new(Mode::Exact))
+                .unwrap()
+                .html,
             output.html
         );
         let unsafe_css = "<html><style>a/**/b{color:red}</style></html>";
-        let output = optimize(unsafe_css, Mode::Exact).unwrap();
+        let output = optimize(unsafe_css, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(output.html, unsafe_css);
         assert!(output.warnings.iter().any(|warning| matches!(
             warning,
@@ -1526,8 +1453,8 @@ mod tests {
     #[test]
     fn exact_pack_does_not_return_heuristic_edits() {
         let input = "<html><style>.unused{color:red}</style><body></body></html>";
-        let simplified = crate::simplify(input, crate::Options::default()).unwrap();
-        assert_eq!(simplified.pack(Mode::Exact).html, input);
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
+        assert_eq!(out.html, input);
     }
 
     #[test]
@@ -1546,7 +1473,7 @@ mod tests {
             "<html><style>@font-face{{font-family:x;src:url(data:font/woff2;base64,{}) format('woff2')}}</style></html>",
             STANDARD.encode(&encoded)
         );
-        let output = optimize(&html, Mode::Exact).unwrap();
+        let output = optimize(&html, &Options::new(Mode::Exact)).unwrap();
         assert!(
             output
                 .applied
@@ -1566,7 +1493,9 @@ mod tests {
         let result = STANDARD.decode(payload).unwrap();
         assert!(super::oracle::font(&encoded, &result));
         assert_eq!(
-            optimize(&output.html, Mode::Exact).unwrap().html,
+            optimize(&output.html, &Options::new(Mode::Exact))
+                .unwrap()
+                .html,
             output.html
         );
     }
@@ -1586,7 +1515,7 @@ mod tests {
             let uri = format!("data:{mime};base64,{}", STANDARD.encode(font));
             let html =
                 format!("<html><style>@font-face{{font-family:x;src:url({uri})}}</style></html>");
-            let output = optimize(&html, Mode::Exact).unwrap();
+            let output = optimize(&html, &Options::new(Mode::Exact)).unwrap();
             assert!(
                 output
                     .applied
@@ -1615,7 +1544,7 @@ mod tests {
             let hinted = format!(
                 "<html><style>@font-face{{font-family:x;src:url({uri}) format('{format}')}}</style></html>"
             );
-            let output = optimize(&hinted, Mode::Exact).unwrap();
+            let output = optimize(&hinted, &Options::new(Mode::Exact)).unwrap();
             assert!(
                 output
                     .applied
@@ -1624,43 +1553,61 @@ mod tests {
             );
             assert!(output.html.contains("format('woff2')"));
             assert_eq!(
-                optimize(&output.html, Mode::Exact).unwrap().html,
+                optimize(&output.html, &Options::new(Mode::Exact))
+                    .unwrap()
+                    .html,
                 output.html
             );
             let wrong = format!(
                 "<html><style>@font-face{{font-family:x;src:url({uri}) format('not-a-font')}}</style></html>"
             );
-            assert_eq!(optimize(&wrong, Mode::Exact).unwrap().html, wrong);
+            assert_eq!(
+                optimize(&wrong, &Options::new(Mode::Exact)).unwrap().html,
+                wrong
+            );
             let descriptor = format!(
                 "<html><style>@font-face{{font-family:url({uri}) format('{format}')}}</style></html>"
             );
-            assert_eq!(optimize(&descriptor, Mode::Exact).unwrap().html, descriptor);
+            assert_eq!(
+                optimize(&descriptor, &Options::new(Mode::Exact))
+                    .unwrap()
+                    .html,
+                descriptor
+            );
         }
     }
 
     #[test]
     fn exact_leaves_inline_style_attributes_byte_for_byte() {
         let input = "<html><img style=\"top: 200px;  left: 0px; /* x */\" src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\"></html>";
-        assert_eq!(optimize(input, Mode::Exact).unwrap().html, input);
+        assert_eq!(
+            optimize(input, &Options::new(Mode::Exact)).unwrap().html,
+            input
+        );
     }
 
     #[test]
     fn exact_shortens_percent_encoded_data_urls_only() {
         let input =
             "<html><link href=\"data:text/plain,a%2Eb%2Dc%3A%20d%23e#f\" rel=\"x y\"></html>";
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(
             out.html,
             "<html><link href=\"data:text/plain,a.b-c:%20d%23e#f\" rel=\"x y\"></html>"
         );
-        let again = optimize(&out.html, Mode::Exact).unwrap();
+        let again = optimize(&out.html, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(again.html, out.html);
         for untouched in [
             "<html><link href=\"data:text/plain,a b\" rel=\"x y\"></html>",
             "<html><link href=\"data:text/plain,café\" rel=\"x y\"></html>",
             "<html><link href=\"data:text/plain,a%0Ab\" rel=\"x y\"></html>",
         ] {
-            assert_eq!(optimize(untouched, Mode::Exact).unwrap().html, untouched);
+            assert_eq!(
+                optimize(untouched, &Options::new(Mode::Exact))
+                    .unwrap()
+                    .html,
+                untouched
+            );
         }
     }
 
@@ -1673,7 +1620,7 @@ mod tests {
                 .to_string();
         let input =
             format!("<html><link href=\"data:text/css,{encoded}\" rel=\"stylesheet\"></html>");
-        let out = optimize(&input, Mode::Exact).unwrap();
+        let out = optimize(&input, &Options::new(Mode::Exact)).unwrap();
         let payload = out
             .html
             .split("data:text/css,")
@@ -1693,7 +1640,9 @@ mod tests {
             "<html><link href=\"data:text/css,%40charset%20%22utf-8%22%3B%20a%20%7B%20color%3A%20red%20%7D\" rel=\"stylesheet\"></html>",
             "<html><link href=\"data:text/css,%2F%2A%20%3C%2Fstyle%3E%20%2A%2F\" rel=\"stylesheet\"></html>",
         ] {
-            let html = optimize(untouched, Mode::Exact).unwrap().html;
+            let html = optimize(untouched, &Options::new(Mode::Exact))
+                .unwrap()
+                .html;
             assert!(
                 !html.contains("a{color:red}") || html == untouched,
                 "{html}"
@@ -1704,7 +1653,7 @@ mod tests {
     #[test]
     fn exact_strips_default_type_attributes() {
         let input = "<html><script type=\"text/javascript\">console.log(1);</script><style type='text/css'>a{color:red}</style></html>";
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(
             out.html,
             "<html><script>console.log(1);</script><style>a{color:red}</style></html>"
@@ -1716,7 +1665,12 @@ mod tests {
                 .count(),
             2
         );
-        assert_eq!(optimize(&out.html, Mode::Exact).unwrap().html, out.html);
+        assert_eq!(
+            optimize(&out.html, &Options::new(Mode::Exact))
+                .unwrap()
+                .html,
+            out.html
+        );
     }
 
     proptest::proptest! {
@@ -1728,24 +1682,29 @@ mod tests {
             extra_val in "[a-z0-9_-]{1,8}"
         ) {
             let html = format!("<html><script{whitespace}{extra_attr}={quote}{extra_val}{quote}{whitespace}type={quote}text/javascript{quote}>1;</script></html>");
-            let out = optimize(&html, Mode::Exact).unwrap();
+            let out = optimize(&html, &Options::new(Mode::Exact)).unwrap();
             proptest::prop_assert!(!out.html.contains("type="));
             proptest::prop_assert!(out.applied.iter().any(|s| s.transform == Transform::StrippedDefaultAttr));
-            proptest::prop_assert_eq!(optimize(&out.html, Mode::Exact).unwrap().html, out.html);
+            proptest::prop_assert_eq!(optimize(&out.html, &Options::new(Mode::Exact)).unwrap().html, out.html);
         }
     }
 
     #[test]
     fn exact_collapses_css_whitespace() {
         let input = "<html><style>  a , b  {  color: red ;  }  </style></html>";
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(out.html, "<html><style>a,b{color:red;}</style></html>");
         assert!(
             out.applied
                 .iter()
                 .any(|s| s.transform == Transform::CollapsedCssWhitespace)
         );
-        assert_eq!(optimize(&out.html, Mode::Exact).unwrap().html, out.html);
+        assert_eq!(
+            optimize(&out.html, &Options::new(Mode::Exact))
+                .unwrap()
+                .html,
+            out.html
+        );
     }
 
     proptest::proptest! {
@@ -1756,17 +1715,17 @@ mod tests {
             ws3 in " [ ]{1,4}"
         ) {
             let html = format!("<html><style>a{ws1}{{{ws2}color:red;{ws3}}}</style></html>");
-            let out = optimize(&html, Mode::Exact).unwrap();
+            let out = optimize(&html, &Options::new(Mode::Exact)).unwrap();
             proptest::prop_assert_eq!(&out.html, "<html><style>a{color:red;}</style></html>");
             proptest::prop_assert!(out.applied.iter().any(|s| s.transform == Transform::CollapsedCssWhitespace));
-            proptest::prop_assert_eq!(optimize(&out.html, Mode::Exact).unwrap().html, out.html);
+            proptest::prop_assert_eq!(optimize(&out.html, &Options::new(Mode::Exact)).unwrap().html, out.html);
         }
     }
 
     #[test]
     fn exact_normalizes_html_attribute_quotes() {
         let input = r#"<html><script id="main" class="app" data-x="123">1;</script><style id="theme" media="all">a{color:red;}</style></html>"#;
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(
             out.html,
             "<html><script id=main class=app data-x=123>1;</script><style id=theme media=all>a{color:red;}</style></html>"
@@ -1776,7 +1735,12 @@ mod tests {
                 .iter()
                 .any(|s| s.transform == Transform::NormalizedAttrQuotes)
         );
-        assert_eq!(optimize(&out.html, Mode::Exact).unwrap().html, out.html);
+        assert_eq!(
+            optimize(&out.html, &Options::new(Mode::Exact))
+                .unwrap()
+                .html,
+            out.html
+        );
     }
 
     proptest::proptest! {
@@ -1785,17 +1749,17 @@ mod tests {
             val in "[a-zA-Z0-9_-]{1,16}"
         ) {
             let html = format!(r#"<html><script id="{val}" class="{val}">1;</script></html>"#);
-            let out = optimize(&html, Mode::Exact).unwrap();
+            let out = optimize(&html, &Options::new(Mode::Exact)).unwrap();
             proptest::prop_assert_eq!(&out.html, &format!(r#"<html><script id={val} class={val}>1;</script></html>"#));
             proptest::prop_assert!(out.applied.iter().any(|s| s.transform == Transform::NormalizedAttrQuotes));
-            proptest::prop_assert_eq!(optimize(&out.html, Mode::Exact).unwrap().html, out.html);
+            proptest::prop_assert_eq!(optimize(&out.html, &Options::new(Mode::Exact)).unwrap().html, out.html);
         }
     }
 
     #[test]
     fn exact_removes_js_comments_and_whitespace() {
         let input = "<html><script>\n// greeting\nconst x = 1;\n/* add numbers */\nfunction f(a, b) {\n    return a + b;\n}\n</script></html>";
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(
             out.html,
             "<html><script>const x=1;function f(a,b){return a+b}</script></html>"
@@ -1805,13 +1769,18 @@ mod tests {
                 .iter()
                 .any(|s| s.transform == Transform::MinifiedScript)
         );
-        assert_eq!(optimize(&out.html, Mode::Exact).unwrap().html, out.html);
+        assert_eq!(
+            optimize(&out.html, &Options::new(Mode::Exact))
+                .unwrap()
+                .html,
+            out.html
+        );
     }
 
     #[test]
     fn exact_leaves_js_alone_when_syntax_is_invalid() {
         let input = "<html><script>#not valid js %</script></html>";
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(out.html, input);
         assert!(
             !out.applied
@@ -1823,8 +1792,8 @@ mod tests {
     #[test]
     fn exact_attr_quotes_is_byte_deterministic() {
         let input = r#"<html><script id="hello" class="world">1;</script></html>"#;
-        let out1 = optimize(input, Mode::Exact).unwrap();
-        let out2 = optimize(&out1.html, Mode::Exact).unwrap();
+        let out1 = optimize(input, &Options::new(Mode::Exact)).unwrap();
+        let out2 = optimize(&out1.html, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(
             out1.html,
             r#"<html><script id=hello class=world>1;</script></html>"#
@@ -1836,7 +1805,7 @@ mod tests {
     #[test]
     fn exact_attr_quotes_rejects_unsafe_values() {
         let input = r#"<html><div class="a b" title="foo=bar" data-x="a>b" data-y="a<b" data-z="a`b" href="data:text/html,abc"></div></html>"#;
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(out.html, input);
         assert!(
             !out.applied
@@ -1846,19 +1815,17 @@ mod tests {
     }
 
     #[test]
-    fn attr_quotes_oracle_rejection_keeps_original() {
+    fn attr_quotes_oracle_rejects_a_changed_value() {
         let original = r#"<img src="foo.png">"#.to_string();
         let candidate = r#"<img src="bar.png">"#.to_string();
-        let proven = adopt(original.clone(), candidate, &oracle::AttrQuotes);
-        assert!(proven.rejected());
-        assert_eq!(proven.into_inner(), original);
+        assert!(!oracle::attr_quotes(&original, &candidate));
     }
 
     #[test]
     fn exact_js_token_stream_is_byte_deterministic() {
         let input = "<html><script>\nlet a = 10;\nconst b = 20;\nfunction sum(x, y) { return x + y; }\n</script></html>";
-        let out1 = optimize(input, Mode::Exact).unwrap();
-        let out2 = optimize(&out1.html, Mode::Exact).unwrap();
+        let out1 = optimize(input, &Options::new(Mode::Exact)).unwrap();
+        let out2 = optimize(&out1.html, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(
             out1.html,
             "<html><script>let a=10;const b=20;function sum(x,y){return x+y}</script></html>"
@@ -1875,7 +1842,7 @@ function f() {
     1;
 }
 </script></html>";
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(
             out.html,
             "<html><script>function f(){return;1}</script></html>"
@@ -1885,14 +1852,19 @@ function f() {
                 .iter()
                 .any(|s| s.transform == Transform::MinifiedScript)
         );
-        assert_eq!(optimize(&out.html, Mode::Exact).unwrap().html, out.html);
+        assert_eq!(
+            optimize(&out.html, &Options::new(Mode::Exact))
+                .unwrap()
+                .html,
+            out.html
+        );
     }
 
     #[test]
     fn exact_js_preserves_strings_and_regexes() {
         let input =
             "<html><script>const s = \"// not a comment\"; const r = /test/g;</script></html>";
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert!(out.html.contains("`// not a comment`"));
         assert!(out.html.contains("/test/g"));
         assert!(
@@ -1900,23 +1872,26 @@ function f() {
                 .iter()
                 .any(|s| s.transform == Transform::MinifiedScript)
         );
-        assert_eq!(optimize(&out.html, Mode::Exact).unwrap().html, out.html);
+        assert_eq!(
+            optimize(&out.html, &Options::new(Mode::Exact))
+                .unwrap()
+                .html,
+            out.html
+        );
     }
 
     #[test]
     fn exact_js_rejects_closing_script_tag_in_candidate() {
         let input = "<html><script>const x = '</script>';</script></html>";
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(out.html, input);
     }
 
     #[test]
-    fn js_token_stream_oracle_rejection_keeps_original() {
+    fn js_token_stream_oracle_rejects_a_changed_value() {
         let original = "const x = 1;".to_string();
         let candidate = "const x = 2;".to_string();
-        let proven = adopt(original.clone(), candidate, &oracle::JsTokenStream);
-        assert!(proven.rejected());
-        assert_eq!(proven.into_inner(), original);
+        assert!(!oracle::js_token_stream(&original, &candidate));
     }
 
     proptest::proptest! {
@@ -1926,18 +1901,18 @@ function f() {
             comment in "[a-zA-Z0-9_ ]{1,16}"
         ) {
             let html = format!("<html><script>\n// {comment}\nconst val = {val};\n/* {comment} */\n</script></html>");
-            let out = optimize(&html, Mode::Exact).unwrap();
+            let out = optimize(&html, &Options::new(Mode::Exact)).unwrap();
             proptest::prop_assert!(!out.html.contains("//"));
             proptest::prop_assert!(!out.html.contains("/*"));
             proptest::prop_assert!(out.applied.iter().any(|s| s.transform == Transform::MinifiedScript));
-            proptest::prop_assert_eq!(optimize(&out.html, Mode::Exact).unwrap().html, out.html);
+            proptest::prop_assert_eq!(optimize(&out.html, &Options::new(Mode::Exact)).unwrap().html, out.html);
         }
     }
 
     #[test]
     fn exact_keeps_zero_units_where_they_matter() {
         let html = "<html><style>a{flex:1 0px;margin:0px;width:calc(0px + 1px)}</style></html>";
-        let output = optimize(html, Mode::Exact).unwrap();
+        let output = optimize(html, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(output.html, html);
         assert!(output.applied.is_empty());
     }
@@ -1945,7 +1920,7 @@ function f() {
     #[test]
     fn exact_shortens_css_numbers_and_hex_in_values_only() {
         let input = "<html><style>#aabbcc{margin:0.50em 1.0px;color:#aabbcc;background:#11223344}a:is(#ddeeff){top:+0.5px;width:1e3px}@font-face{unicode-range:U+0025-00FF}</style></html>";
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(
             out.html,
             "<html><style>#aabbcc{margin:.5em 1.0px;color:#abc;background:#1234}a:is(#ddeeff){top:+.5px;width:1e3px}@font-face{unicode-range:U+0025-00FF}</style></html>"
@@ -1955,13 +1930,18 @@ function f() {
                 .iter()
                 .any(|s| s.transform == Transform::ShortenedCssValues)
         );
-        assert_eq!(optimize(&out.html, Mode::Exact).unwrap().html, out.html);
+        assert_eq!(
+            optimize(&out.html, &Options::new(Mode::Exact))
+                .unwrap()
+                .html,
+            out.html
+        );
     }
 
     #[test]
     fn exact_removes_empty_and_repeated_rules_only_without_scripts() {
         let input = "<html><style>a{color:red}b{}@media print{}a{color:red}c{top:0}</style></html>";
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert_eq!(out.html, "<html><style>a{color:red}c{top:0}</style></html>");
         assert!(
             out.applied
@@ -1972,7 +1952,7 @@ function f() {
             "<html><script>1;</script>{}</html>",
             &input[6..input.len() - 7]
         );
-        let kept = optimize(&scripted, Mode::Exact).unwrap();
+        let kept = optimize(&scripted, &Options::new(Mode::Exact)).unwrap();
         assert!(kept.html.contains("b{}"));
     }
     #[test]
@@ -1983,7 +1963,7 @@ function f() {
   return (total);
 })();
 </script></html>";
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert!(
             out.applied
                 .iter()
@@ -1997,7 +1977,7 @@ function f() {
 var s = \"</div>\";
 var o = { noop: noop, s: s };
 </script></html>";
-        let out = optimize(input, Mode::Exact).unwrap();
+        let out = optimize(input, &Options::new(Mode::Exact)).unwrap();
         assert!(out.warnings.is_empty(), "{:?}", out.warnings);
         assert!(
             out.applied

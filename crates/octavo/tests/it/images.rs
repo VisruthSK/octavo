@@ -1,4 +1,4 @@
-use crate::common::{optimized, simplified};
+use crate::common::{optimized, optimized_with};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use flate2::{Compression, Crc, write::ZlibEncoder};
 use image::ImageEncoder;
@@ -42,9 +42,9 @@ fn png_with_comment(comment: &str) -> Vec<u8> {
 }
 
 fn png_only(src: &str) -> String {
-    let mut options = Options::default();
+    let mut options = Options::new(Mode::Serve);
     options.keep_png = true;
-    simplified(src, options).pack(Mode::Serve).html
+    optimized_with(src, &options).html
 }
 
 fn page(attr: &str, png: &[u8]) -> String {
@@ -115,7 +115,7 @@ fn photographic_png() -> Vec<u8> {
 }
 
 fn lossy(format: ImageFormat, max_side: Option<NonZeroU32>) -> Options {
-    let mut options = Options::default();
+    let mut options = Options::new(Mode::Serve);
     let mut encoding = ImageEncoding::new(format);
     encoding.max_side = max_side;
     options.images = Some(encoding);
@@ -129,26 +129,22 @@ fn lossy_mode_re_encodes_photographic_pngs_in_the_requested_format() {
         (ImageFormat::Avif, "image/avif"),
         (ImageFormat::Webp, "image/webp"),
     ] {
-        let out = simplified(&src, lossy(format, None)).pack(Mode::Serve).html;
+        let out = optimized_with(&src, &lossy(format, None)).html;
         assert!(
             out.contains(&format!("data:{mime};base64,")),
             "{mime}: {out:.200}"
         );
         assert!(out.len() < src.len());
     }
-    let lossless = simplified(&src, Options::default()).pack(Mode::Serve).html;
+    let lossless = optimized_with(&src, &Options::new(Mode::Serve)).html;
     assert!(!lossless.contains("data:image/avif"));
 }
 
 #[test]
 fn oversized_images_shrink_without_touching_the_tag() {
     let src = page("src", &photographic_png());
-    let full = simplified(&src, lossy(ImageFormat::Webp, None))
-        .pack(Mode::Serve)
-        .html;
-    let shrunk = simplified(&src, lossy(ImageFormat::Webp, NonZeroU32::new(24)))
-        .pack(Mode::Serve)
-        .html;
+    let full = optimized_with(&src, &lossy(ImageFormat::Webp, None)).html;
+    let shrunk = optimized_with(&src, &lossy(ImageFormat::Webp, NonZeroU32::new(24))).html;
     assert!(shrunk.len() < full.len());
     assert!(shrunk.contains("<img class=\"figure\" src=\"data:image/webp;base64,"));
     assert!(!shrunk.contains("width=") && !shrunk.contains("height="));

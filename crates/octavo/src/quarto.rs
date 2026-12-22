@@ -1,5 +1,5 @@
 use crate::{
-    Library, Rule, Target, Transform,
+    Transform,
     doc::{Doc, Edit},
     html::{AttrName, Element, Tag},
     words::Words,
@@ -13,7 +13,7 @@ enum Fate {
 }
 
 struct Bundled {
-    global: Library,
+    global: &'static str,
     signature: &'static str,
     needed_by: &'static [&'static [&'static str]],
     fate: Fate,
@@ -29,31 +29,31 @@ const BOOTSTRAP_API: &[&str] = &["data-bs-", "code-copy-button"];
 
 const LIBRARIES: [Bundled; 5] = [
     Bundled {
-        global: Library::Tippy,
+        global: "tippy",
         signature: "require(\"@popperjs/core\")",
         needed_by: &[NOTE_LINKS],
         fate: Fate::Stub,
     },
     Bundled {
-        global: Library::Bootstrap,
+        global: "bootstrap",
         signature: "Bootstrap v5",
         needed_by: &[BOOTSTRAP_API],
         fate: Fate::Remove,
     },
     Bundled {
-        global: Library::Popper,
+        global: "Popper",
         signature: "@popperjs/core v",
         needed_by: &[NOTE_LINKS, BOOTSTRAP_API],
         fate: Fate::Remove,
     },
     Bundled {
-        global: Library::Clipboard,
+        global: "ClipboardJS",
         signature: "clipboard.js v",
         needed_by: &[&["code-copy-button"]],
         fate: Fate::Stub,
     },
     Bundled {
-        global: Library::Anchor,
+        global: "AnchorJS",
         signature: "AnchorJS - v",
         needed_by: &[&["anchored"]],
         fate: Fate::Stub,
@@ -79,7 +79,7 @@ pub(crate) fn stage(doc: &Doc, markup: &Words) -> Vec<Edit> {
 pub(crate) fn dead_libraries(
     scripts: &[(&Tag, Cow<str>)],
     markup: &Words,
-    named_elsewhere: impl Fn(Library) -> bool,
+    named_elsewhere: impl Fn(&str) -> bool,
 ) -> Vec<Edit> {
     let mut dead: Vec<(&Bundled, &Tag)> = Vec::new();
     for lib in &LIBRARIES {
@@ -102,7 +102,7 @@ pub(crate) fn dead_libraries(
             alive(other, &dead)
                 && other.span != tag.span
                 && !is_runtime(other)
-                && text.contains(lib.global.name())
+                && text.contains(lib.global)
         });
         if !wanted && !referenced && !named_elsewhere(lib.global) {
             dead.push((lib, tag));
@@ -115,7 +115,7 @@ pub(crate) fn dead_libraries(
     let stub_at = stubs.iter().map(|(_, tag)| tag.span.start).min();
     let assignments: String = stubs
         .iter()
-        .map(|(lib, _)| format!("window.{}=n;", lib.global.name()))
+        .map(|(lib, _)| format!("window.{}=n;", lib.global))
         .collect();
     dead.iter()
         .map(|(lib, tag)| Edit {
@@ -126,8 +126,7 @@ pub(crate) fn dead_libraries(
                 String::new()
             },
             transform: Transform::DeadLibrary,
-            target: Target::Library(lib.global),
-            rule: Rule::QuartoDeadLibrary,
+            target: lib.global.to_string(),
         })
         .collect()
 }

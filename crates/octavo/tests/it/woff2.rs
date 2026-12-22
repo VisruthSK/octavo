@@ -1,6 +1,6 @@
-use crate::common::{data_uri, page};
+use crate::common::{data_uri, optimized_with, page};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use octavo::{Mode, Options, simplify};
+use octavo::{Mode, Options};
 use std::borrow::Cow;
 
 const OVERSIZED_GLYF: usize = 131_071;
@@ -16,7 +16,7 @@ fn font_page_with(font: &[u8]) -> String {
 }
 
 fn whole_font() -> Options {
-    let mut options = Options::default();
+    let mut options = Options::new(Mode::Serve);
     options.subset_text_fonts = false;
     options
 }
@@ -131,10 +131,7 @@ fn sfnt_with_glyf_beyond_the_short_loca_range() -> Vec<u8> {
 fn a_small_glyf_table_is_encoded_with_the_transform() {
     let font = include_bytes!("../data/octavo-test.ttf");
     let html = font_page_with(font);
-    let out = simplify(&html, whole_font())
-        .expect("supported")
-        .pack(Mode::Serve)
-        .html;
+    let out = optimized_with(&html, &whole_font()).html;
     let woff2 = woff2_from(&out);
     assert_eq!(glyf_transform_version(&woff2), 0);
 }
@@ -187,10 +184,7 @@ fn sfnt_with_table(tag: [u8; 4], data: &[u8]) -> Vec<u8> {
 fn a_font_with_a_prep_table_is_kept_whole_when_subsetting_is_requested() {
     let font = sfnt_with_table(*b"prep", &[184, 1, 255, 133, 176, 4, 141]);
     let html = font_page_with(&font);
-    let out = simplify(&html, Options::default())
-        .expect("supported")
-        .pack(Mode::Serve)
-        .html;
+    let out = optimized_with(&html, &Options::new(Mode::Serve)).html;
     let woff2 = woff2_from(&out);
     let sfnt = wuff::decompress_woff2(&woff2).expect("valid sfnt");
     let font_ref = read_fonts::FontRef::new(&sfnt).expect("valid font");
@@ -205,10 +199,7 @@ fn a_font_with_a_prep_table_is_kept_whole_when_subsetting_is_requested() {
 fn a_glyf_table_beyond_the_short_loca_range_is_stored_without_the_transform() {
     let font = sfnt_with_glyf_beyond_the_short_loca_range();
     let html = font_page_with(&font);
-    let out = simplify(&html, whole_font())
-        .expect("supported")
-        .pack(Mode::Serve)
-        .html;
+    let out = optimized_with(&html, &whole_font()).html;
     let woff2 = woff2_from(&out);
     assert_eq!(glyf_transform_version(&woff2), 3);
 }
