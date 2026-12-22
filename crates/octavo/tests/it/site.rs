@@ -1215,3 +1215,32 @@ fn stripping_licenses_writes_no_notices() {
     optimize_directory(site.path(), out.path(), &options).unwrap();
     assert!(!out.exists("site_libs/octavo/licenses.txt"));
 }
+
+#[test]
+fn a_replaced_font_stays_while_a_page_still_links_it() {
+    let site = Scratch::new();
+    site.write(
+        "style.css",
+        "@font-face { font-family: 'T'; src: url('fonts/my%20font.ttf'); }\nbody { font-family: 'T'; }\n",
+    );
+    site.write(
+        "fonts/my font.ttf",
+        include_bytes!("../data/octavo-test.ttf"),
+    );
+    let sheet = r#"<link rel="stylesheet" href="style.css">"#;
+    site.write("index.html", page(sheet, "<p>x</p>"));
+    for mode in [Mode::Exact, Mode::Serve] {
+        let out = Scratch::new();
+        optimize_directory(site.path(), out.path(), &Options::new(mode)).unwrap();
+        assert!(!out.exists("fonts/my font.ttf"), "{mode}");
+        assert!(out.exists("fonts/my font.woff2"), "{mode}");
+    }
+    let preload = r#"<link rel="preload" as="font" href="fonts/my%20font.ttf">"#;
+    site.write("index.html", page(&format!("{preload}{sheet}"), "<p>x</p>"));
+    for mode in [Mode::Exact, Mode::Serve] {
+        let out = Scratch::new();
+        optimize_directory(site.path(), out.path(), &Options::new(mode)).unwrap();
+        assert!(out.exists("fonts/my font.ttf"), "{mode}");
+        assert!(out.exists("fonts/my font.woff2"), "{mode}");
+    }
+}
