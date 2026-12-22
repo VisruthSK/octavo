@@ -3,7 +3,6 @@
   "nothing-to-gain",
   "plain-text-is-rejected",
   "quarto-cli-playwright-html-axe-standard-best-practice",
-  "quarto-cli-playwright-revealjs-links-id",
   "quarto-cli-reveal-aside-footnotes",
   "quarto-cli-syntax-test",
   "runtime-built-class-names-survive",
