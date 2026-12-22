@@ -1079,7 +1079,7 @@ fn an_exact_site_keeps_every_rule_and_drops_comments() {
     let site = Scratch::new();
     site.write(
         "style.css",
-        "@charset \"UTF-8\";\n/* note */\n.a { color: red; }\n.unused { color: blue; }\n",
+        "@charset \"UTF-8\";\n.a { color: red; /* note */ }\n.unused { color: blue; }\n",
     );
     site.write(
         "index.html",
@@ -1132,14 +1132,18 @@ fn an_exact_site_keeps_script_names_and_license_notices() {
 fn an_exact_site_moves_no_script_and_keeps_fonts_whole() {
     let site = Scratch::new();
     font_site(&site);
+    let original = include_bytes!("../data/octavo-test.ttf");
+    site.write("fonts/t.ttf", original);
     let body = format!("<p>x</p><script>{}</script>", shared_code());
     let head = r#"<link rel="stylesheet" href="style.css">"#;
     site.write("index.html", page(head, &body));
     site.write("other.html", page(head, &body));
     let (out, _) = exactly(&site);
     assert!(shared_files(&out).is_empty());
-    let font = out.bytes("fonts/t.woff2");
-    assert!(maps(&font, 'A') && maps(&font, 'Ω'));
+    let converted = wuff::decompress_woff2(&out.bytes("fonts/t.woff2")).unwrap();
+    let characters =
+        |bytes: &[u8]| -> Vec<_> { FontRef::new(bytes).unwrap().charmap().mappings().collect() };
+    assert_eq!(characters(&converted), characters(original));
     assert!(out.read("style.css").contains("fonts/t.woff2?v="));
 }
 
