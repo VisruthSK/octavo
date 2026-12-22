@@ -39,6 +39,7 @@ mod pack;
 mod pages;
 mod quarto;
 mod site;
+mod versions;
 mod words;
 
 pub use check::Url;

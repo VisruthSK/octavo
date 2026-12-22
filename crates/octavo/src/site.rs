@@ -6,6 +6,7 @@ use crate::{
     html::{AttrName, Element},
     images, js,
     pages::{self, Page, Site},
+    versions::{version, versioned},
     words::Words,
 };
 use percent_encoding::percent_decode_str;
@@ -372,12 +373,20 @@ pub fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteE
         .collect();
 
     let mut writes: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    for (key, text) in &optimized_sheets {
-        let renamed = rewrite_references(text, |raw| {
-            let target = resolve(key, raw, &keys)?;
-            converted.contains_key(&target).then(|| woff2_name(raw))
-        });
-        let final_text = renamed.as_deref().unwrap_or(text);
+    let font_versions: BTreeMap<String, String> = converted
+        .iter()
+        .map(|(key, woff2)| (key.clone(), version(woff2)))
+        .collect();
+    let mut finished = Sheets::default();
+    for key in optimized_sheets.keys() {
+        finished.finish(key, &optimized_sheets, &font_versions, &keys);
+    }
+    let sheet_versions: BTreeMap<String, String> = finished
+        .done
+        .iter()
+        .map(|(key, text)| (key.clone(), version(text.as_bytes())))
+        .collect();
+    for (key, final_text) in &finished.done {
         let original = &sheet_texts[key];
         if final_text != original {
             report.changes.push(SiteChange {
@@ -466,10 +475,7 @@ pub fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteE
             .collect();
         renames = converted
             .iter()
-            .map(|(key, target, _, _)| {
-                let extension = target.rsplit_once('.').map_or(ext, |(_, part)| part);
-                (key.clone(), (target.clone(), extension.to_string()))
-            })
+            .map(|(key, _, _, encoded)| (key.clone(), (ext.to_string(), version(encoded))))
             .collect();
         for (key, target, before, encoded) in converted {
             report.changes.push(SiteChange {
@@ -490,7 +496,10 @@ pub fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteE
             .map(|(key, text)| Page {
                 key,
                 text,
-                renames: renamed_images(key, text, &keys, &renames),
+                links: renamed_images(key, text, &keys, &renames)
+                    .into_iter()
+                    .chain(versioned_stylesheets(key, text, &keys, &sheet_versions))
+                    .collect(),
             })
             .collect(),
         &Site {
@@ -728,8 +737,8 @@ fn renamed_images(
         return Vec::new();
     }
     let renamed = |value: &str| {
-        let (_, extension) = renames.get(&resolve(page, value, keys)?)?;
-        Some(renamed_value(value, extension))
+        let (extension, version) = renames.get(&resolve(page, value, keys)?)?;
+        Some(versioned(&renamed_value(value, extension), version))
     };
     Doc::new(text)
         .tags()
@@ -754,6 +763,75 @@ fn renamed_images(
             target: Target::Resource(tag.label().to_string()),
         })
         .collect()
+}
+
+fn versioned_stylesheets(
+    page: &str,
+    text: &str,
+    keys: &BTreeSet<String>,
+    versions: &BTreeMap<String, String>,
+) -> Vec<Edit> {
+    Doc::new(text)
+        .tags()
+        .iter()
+        .filter(|tag| tag.element == Element::Link)
+        .flat_map(|tag| &tag.attrs)
+        .filter(|attr| attr.name == AttrName::Href)
+        .filter_map(|attr| {
+            let key = resolve(page, &attr.value, keys)?;
+            let reference = versioned(&attr.value, versions.get(&key)?);
+            Some(Edit {
+                span: attr.value_span.clone()?,
+                text: reference
+                    .replace('&', "&amp;")
+                    .replace('"', "&quot;")
+                    .replace('\'', "&#39;"),
+                transform: Transform::PrunedStylesheet,
+                rule: Rule::from(Transform::PrunedStylesheet),
+                target: Target::Resource(key),
+            })
+        })
+        .collect()
+}
+
+#[derive(Default)]
+struct Sheets {
+    done: BTreeMap<String, String>,
+    started: BTreeSet<String>,
+}
+
+impl Sheets {
+    fn finish(
+        &mut self,
+        key: &str,
+        sheets: &BTreeMap<String, String>,
+        fonts: &BTreeMap<String, String>,
+        keys: &BTreeSet<String>,
+    ) {
+        let Some(text) = sheets.get(key) else {
+            return;
+        };
+        if !self.started.insert(key.to_string()) {
+            return;
+        }
+        for span in reference_spans(text) {
+            if let Some(target) = resolve(key, &text[span], keys) {
+                self.finish(&target, sheets, fonts, keys);
+            }
+        }
+        let renamed = rewrite_references(text, |raw| {
+            let target = resolve(key, raw, keys)?;
+            match fonts.get(&target) {
+                Some(font) => Some(versioned(&woff2_name(raw), font)),
+                None => {
+                    let imported = self.done.get(&target)?;
+                    Some(versioned(raw, &version(imported.as_bytes())))
+                }
+            }
+        });
+        self.done
+            .insert(key.to_string(), renamed.unwrap_or_else(|| text.clone()));
+    }
 }
 
 fn optimize_stylesheet(
