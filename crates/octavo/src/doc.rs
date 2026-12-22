@@ -61,6 +61,7 @@ pub(crate) struct Doc<'a> {
     src: &'a str,
     tags: Vec<Tag<'a>>,
     found_html: bool,
+    generator: Option<&'a str>,
 }
 
 impl<'a> Doc<'a> {
@@ -70,6 +71,7 @@ impl<'a> Doc<'a> {
             src,
             tags: scan.tags,
             found_html: scan.found_html,
+            generator: scan.generator,
         }
     }
 
@@ -79,6 +81,10 @@ impl<'a> Doc<'a> {
 
     pub(crate) fn tags(&self) -> &[Tag<'a>] {
         &self.tags
+    }
+
+    pub(crate) fn generator(&self) -> Option<&'a str> {
+        self.generator
     }
 
     pub(crate) fn found_html(&self) -> bool {

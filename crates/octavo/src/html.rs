@@ -215,6 +215,7 @@ impl<'a> Tag<'a> {
 pub(crate) struct Scan<'a> {
     pub(crate) tags: Vec<Tag<'a>>,
     pub(crate) found_html: bool,
+    pub(crate) generator: Option<&'a str>,
 }
 
 struct Svg<'a> {
@@ -239,6 +240,7 @@ fn bogus_comment(src: &str) -> bool {
 pub(crate) fn scan(src: &str) -> Scan<'_> {
     let mut tags = Vec::new();
     let mut found_html = false;
+    let mut generator = None;
     let mut svg_depth = 0usize;
     let mut svg: Option<Svg> = None;
     let mut i = 0;
@@ -278,12 +280,16 @@ pub(crate) fn scan(src: &str) -> Scan<'_> {
         }
         let element = Element::parse(written);
         let raw = RawText::parse(written);
-        let collect = if element.is_some() {
+        let is_meta = !closing && written.eq_ignore_ascii_case("meta");
+        let collect = if element.is_some() || is_meta {
             AttrCollection::Collect
         } else {
             AttrCollection::Skip
         };
         let (attrs, tag_end, self_closing) = parse_attrs(src, name_start + name_len, collect);
+        if is_meta && generator.is_none() {
+            generator = generator_name(&attrs);
+        }
         if element.is_none() && raw.is_none() {
             i = tag_end;
             continue;
@@ -338,7 +344,23 @@ pub(crate) fn scan(src: &str) -> Scan<'_> {
         i = span.end;
     }
     tags.sort_by_key(|t| t.span.start);
-    Scan { tags, found_html }
+    Scan {
+        tags,
+        found_html,
+        generator,
+    }
+}
+
+fn generator_name<'a>(attrs: &[Attribute<'a>]) -> Option<&'a str> {
+    let value = |name: &str| {
+        attrs
+            .iter()
+            .find(|attr| attr.name.as_str() == name)
+            .map(|attr| attr.value)
+    };
+    value("name")
+        .filter(|name| name.eq_ignore_ascii_case("generator"))
+        .and_then(|_| value("content"))
 }
 
 fn find_close(src: &str, from: usize, name: &str) -> usize {
