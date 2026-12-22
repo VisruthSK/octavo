@@ -440,7 +440,7 @@ jobs:
           mkdir -p /opt/quarto
           tar -xzf quarto.tar.gz -C /opt/quarto --strip-components=1
           echo /opt/quarto/bin >> "$GITHUB_PATH"
-      - run: node verify/sites.mjs
+      - run: node verify/sites.mjs --level ${{ needs.plan.outputs.tier == 'full' && 'serve' || 'exact' }}
 
   result:
     name: Corpus

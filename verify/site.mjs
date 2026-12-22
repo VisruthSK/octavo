@@ -7,7 +7,7 @@ const walk = (directory) =>
     entry.isDirectory() ? walk(join(directory, entry.name)) : [join(directory, entry.name)],
   );
 
-export async function compareSite(original, optimized, { lossy = false } = {}) {
+export async function compareSite(original, optimized, { lossy = false, level } = {}) {
   const roots = { original: resolve(original), optimized: resolve(optimized) };
   const pages = walk(roots.original)
     .filter((file) => /\.html?$/i.test(file) && !file.split(sep).includes("site_libs"))
@@ -17,7 +17,7 @@ export async function compareSite(original, optimized, { lossy = false } = {}) {
   const problems = await Promise.all(pages.map(async (page) => {
     const optimizedPage = join(roots.optimized, page);
     if (!existsSync(optimizedPage)) return [`${page}: missing`];
-    const report = await verify(join(roots.original, page), optimizedPage, { roots, lossy });
+    const report = await verify(join(roots.original, page), optimizedPage, { roots, lossy, level });
     return report.flatMap(({ scenario, issues }) => issues.map((issue) => `${page}: ${scenario}: ${issue}`));
   }));
   console.log(`${problems.filter((found) => !found.length).length} of ${pages.length} pages match`);

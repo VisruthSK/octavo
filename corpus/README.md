@@ -88,7 +88,7 @@ node verify/sites.mjs            # every site
 node verify/sites.mjs blog book  # some of them
 ```
 
-It renders each site, optimizes it with and without `--lossy-images`, compares every page, and types the listed searches into both copies. A search must return the same results and the same pixels, which covers text that a page shows only through `search.json`. CI runs it in Chromium, Firefox and WebKit.
+It renders each site, optimizes it with and without `--lossy-images`, compares every page, and types the listed searches into both copies. A search must return the same results and the same pixels, which covers text that a page shows only through `search.json`. CI runs it in Chromium, Firefox and WebKit. Pull requests use the scenarios of `--level exact` (desktop, mobile and JavaScript off), and main uses all of them.
 
 ## Quarto's test documents
 
