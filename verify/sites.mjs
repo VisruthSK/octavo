@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
-import { promisify } from "node:util";
+import { parseArgs, promisify } from "node:util";
 import { cacheDirectory } from "../corpus/build.mjs";
 import { fetchSource } from "../corpus/upstream.mjs";
 import { compareSearch } from "./search.mjs";
@@ -29,24 +29,24 @@ async function render({ name, source, path, omit = [] }) {
 const reencodedImages = (directory) =>
   readdirSync(directory, { recursive: true }).filter((file) => /\.(avif|webp)$/.test(file));
 
-async function check({ name, searches }, original) {
+async function check({ name, searches }, original, level) {
   const optimize = async (suffix, ...args) => {
     const output = `${original}.${suffix}`;
     await execute(binary, [original, output, ...args], { maxBuffer: 1 << 26 });
     return output;
   };
   const optimized = await optimize("min");
-  const problems = [...await compareSite(original, optimized), ...await compareSearch(original, optimized, searches)];
+  const problems = [...await compareSite(original, optimized, { level }), ...await compareSearch(original, optimized, searches)];
   const lossy = await optimize("lossy", "--lossy-images");
   const reencoded = reencodedImages(lossy).length - reencodedImages(original).length;
   if (reencoded) {
     console.log(`${reencoded} images re-encoded`);
-    problems.push(...(await compareSite(original, lossy, { lossy: true })).map((problem) => `--lossy-images: ${problem}`));
+    problems.push(...(await compareSite(original, lossy, { lossy: true, level })).map((problem) => `--lossy-images: ${problem}`));
   }
   return { reencoded, problems: problems.map((problem) => `${name}: ${problem}`) };
 }
 
-const wanted = process.argv.slice(2);
+const { values: { level }, positionals: wanted } = parseArgs({ options: { level: { type: "string", default: "serve" } }, allowPositionals: true });
 const names = catalogue.sites.map(({ name }) => name);
 const unknown = wanted.filter((name) => !names.includes(name));
 if (unknown.length) throw new Error(`unknown site ${unknown.join(", ")}, expected ${names.join(", ")}`);
@@ -57,7 +57,7 @@ const problems = [];
 let reencoded = 0;
 for (const [index, site] of selected.entries()) {
   console.log(site.name);
-  const result = await check(site, originals[index]);
+  const result = await check(site, originals[index], level);
   problems.push(...result.problems);
   reencoded += result.reencoded;
 }

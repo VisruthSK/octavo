@@ -459,6 +459,7 @@ export async function runCorpus() {
       console.log(formatHeartbeat(items, documents.length));
     }, 60_000);
     heartbeat.unref?.();
+    const shared = new Set(rows.filter((row) => row.tier === "subset").map((row) => row.id));
     const cache = { hits: 0, misses: 0 };
     await Promise.all(documents.map(async (entries) => {
       if (deadlineReached()) {
@@ -503,7 +504,7 @@ export async function runCorpus() {
       const docStarted = Date.now();
       inFlight.set(docId, { id: docId, level: plans.map((p) => p.level).join(","), startedAt: docStarted });
       try {
-        const measured = await verifyLevels(original, plans.map(({ level, path, optimized }) => ({ level, path, key: optimized })), { deadlineReached, captureCache, dismissed: dismissedIssue });
+        const measured = await verifyLevels(original, plans.map(({ level, path, optimized }) => ({ level, path, key: optimized })), { deadlineReached, captureCache: captureCache && shared.has(docId), dismissed: dismissedIssue });
         timing.original += measured.timing.original;
         timing.optimized += measured.timing.optimized;
         timing.compare += measured.timing.compare;
