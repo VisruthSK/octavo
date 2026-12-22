@@ -30,7 +30,7 @@ pub(crate) struct Site<'a> {
 pub(crate) struct Page<'a> {
     pub(crate) key: &'a str,
     pub(crate) text: &'a str,
-    pub(crate) renames: Vec<Edit>,
+    pub(crate) links: Vec<Edit>,
 }
 
 #[derive(Default)]
@@ -112,7 +112,7 @@ fn stage(page: Page, site: &Site) -> Staged {
     let shareable = shareable_scripts(&doc, page.key, site.keys, &removed, &scripts);
     Staged {
         edits: page
-            .renames
+            .links
             .into_iter()
             .chain(removals)
             .chain(scripts)

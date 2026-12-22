@@ -646,7 +646,11 @@ fn pages_and_unreferenced_files_are_copied_unchanged() {
         ),
     );
     let (out, report) = run(&site);
-    assert_eq!(out.bytes("index.html"), site.bytes("index.html"));
+    let index = out.read("index.html");
+    assert_eq!(
+        index.replace(&link_version(&index, "style.css"), ""),
+        site.read("index.html")
+    );
     assert_eq!(out.bytes("loose.css"), site.bytes("loose.css"));
     assert_eq!(out.bytes("data.json"), site.bytes("data.json"));
     assert_eq!(report.pages, 1);
@@ -890,7 +894,7 @@ fn a_plan_knows_every_output_file() {
         .unwrap();
     assert_eq!(
         page.size,
-        fs::metadata(input.join("index.html")).unwrap().len()
+        fs::metadata(input.join("index.html")).unwrap().len() + "?v=00000000".len() as u64
     );
 }
 
@@ -1072,4 +1076,58 @@ fn a_page_without_notes_stops_loading_tippy_and_a_page_with_notes_keeps_it() {
     assert!(out.read("plain.html").contains("window.tippy=n"));
     assert!(out.read("notes.html").contains("site_libs/tippy.js"));
     assert!(out.exists("site_libs/tippy.js"));
+}
+
+fn link_version(text: &str, reference: &str) -> String {
+    let at = text.find(&format!("{reference}?v=")).expect("a version") + reference.len();
+    text[at..at + "?v=00000000".len()].to_string()
+}
+
+fn versioned_site(body: &str) -> Scratch {
+    let site = Scratch::new();
+    site.write("main.css", "@import url(part.css);\n.a { color: red; }\n");
+    site.write("part.css", ".b { color: blue; }\n.c { color: green; }\n");
+    site.write(
+        "index.html",
+        page(r#"<link rel="stylesheet" href="main.css">"#, body),
+    );
+    site
+}
+
+#[test]
+fn a_stylesheet_link_changes_when_a_new_page_needs_more_rules_of_an_imported_sheet() {
+    let before = run(&versioned_site(r#"<p class="a b">x</p>"#)).0;
+    let same = run(&versioned_site(r#"<p class="a b">other text</p>"#)).0;
+    let after = run(&versioned_site(r#"<p class="a b c">x</p>"#)).0;
+    let version = |out: &Scratch| link_version(&out.read("index.html"), "main.css");
+    assert_eq!(version(&before), version(&same));
+    assert_ne!(version(&before), version(&after));
+    assert_ne!(
+        link_version(&before.read("main.css"), "part.css"),
+        link_version(&after.read("main.css"), "part.css")
+    );
+}
+
+#[test]
+fn stylesheets_that_import_each_other_are_both_written() {
+    let site = Scratch::new();
+    site.write("one.css", "@import url(two.css);\n.a { color: red; }\n");
+    site.write("two.css", "@import url(one.css);\n.b { color: blue; }\n");
+    site.write(
+        "index.html",
+        page(
+            r#"<link rel="stylesheet" href="one.css">"#,
+            r#"<p class="a b">x</p>"#,
+        ),
+    );
+    let (out, _) = run(&site);
+    assert!(out.read("one.css").contains("red") && out.read("two.css").contains(".b{"));
+    link_version(&out.read("one.css"), "two.css");
+}
+
+#[test]
+fn a_second_run_replaces_the_version_of_a_stylesheet() {
+    let (once, _) = run(&versioned_site(r#"<p class="a b">x</p>"#));
+    let (twice, _) = run(&once);
+    assert_eq!(twice.read("index.html").matches("?v=").count(), 1);
 }

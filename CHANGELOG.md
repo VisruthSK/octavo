@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file. The format is b
 
 - Site mode: `octavo <directory>` optimizes the stylesheets, scripts, fonts and PNG images that a rendered site's pages share, once for the whole site and under the same file names. The library function is `optimize_directory`. `verify/site.mjs` compares every page of the original and the optimized site in Chromium.
 - Site mode optimizes the pages too. Inline scripts, styles and embedded images are optimized as in a single page, a script that several pages repeat moves into one shared file under `site_libs/octavo/`, and a page that has no use for Tippy stops loading it.
+- Site mode adds a version taken from the content to links to stylesheets, converted fonts and re-encoded images, so a returning visitor never combines a new page with an old stylesheet.
 - Site mode plans the output before writing it. The library function `plan_directory` returns a `SitePlan` with every file of the output, and `SitePlan::write` writes it.
 
 ### Changed
