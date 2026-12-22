@@ -96,6 +96,13 @@ export function candidates(directory) {
     .sort((a, b) => a.rank.localeCompare(b.rank));
 }
 
+const fetched = new Map();
+
+export const fetchSource = (source) => {
+  if (!fetched.has(source.name)) fetched.set(source.name, download(source).then((archive) => extract(source, archive)));
+  return fetched.get(source.name);
+};
+
 export const featureOf = (path) => {
   const [top, next] = path.split("/");
   return top === "smoke-all" ? `${top}/${next}` : top;
@@ -131,7 +138,7 @@ const inDirectory = (directory, work) => {
 const failureReason = ({ stderr, code, timedOut }) =>
   stderr.trim().split("\n").at(-1)?.slice(0, 120) || (timedOut ? "render timed out" : `quarto exited with code ${code}`);
 
-const pool = async (items, limit, work) => {
+export const pool = async (items, limit, work) => {
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(limit, items.length) }, async () => {
@@ -201,7 +208,7 @@ export async function chooseUpstream({ jobs = 4 } = {}) {
   let candidatesSeen = 0;
   const skipped = new Map();
   for (const source of sources) {
-    const directory = extract(source, await download(source));
+    const directory = await fetchSource(source);
     const eligible = candidates(directory);
     const pooled = [];
     await pool(eligible, jobs, async ({ file, path, format }) => {
@@ -250,7 +257,7 @@ export async function renderSelected({ jobs = 4, tier = "full", shard, engine = 
   for (const source of sources) {
     const mine = entries.filter((entry) => entry.source.name === source.name);
     if (mine.length === 0) continue;
-    const directory = extract(source, await download(source));
+    const directory = await fetchSource(source);
     await pool(mine, jobs, async (entry) => {
       const outcome = await renderDocument({ id: entry.id, file: join(directory, entry.source.path) });
       if (!outcome.text) {
@@ -268,24 +275,25 @@ export async function renderSelected({ jobs = 4, tier = "full", shard, engine = 
   return done;
 }
 
-export async function renderLinked(entry) {
+export async function withLinkedRender(entry, work) {
   const source = readJson(sourcesPath).find((candidate) => candidate.name === entry.source.name);
-  const root = extract(source, await download(source));
+  const root = await fetchSource(source);
   const file = join(root, entry.source.path);
-  const home = dirname(file);
+  const directory = dirname(file);
   const stem = basename(file, ".qmd");
-  const page = join(home, `${stem}.html`);
-  const files = join(home, `${stem}_files`);
-  const octavoPage = join(home, `${stem}.octavo.html`);
+  const page = join(directory, `${stem}.html`);
+  const output = join(directory, `${stem}.octavo.html`);
   const discard = () => {
-    rmSync(page, { force: true });
-    rmSync(files, { recursive: true, force: true });
-    rmSync(octavoPage, { force: true });
+    for (const path of [page, output, join(directory, `${stem}_files`)]) rmSync(path, { recursive: true, force: true });
   };
-  return inDirectory(home, async () => {
+  return inDirectory(directory, async () => {
     discard();
-    const outcome = await render(file, undefined, false);
-    return { ...outcome, page: existsSync(page) ? page : null, directory: home, root, stem, discard };
+    try {
+      await render(file, undefined, false);
+      return await work({ page: existsSync(page) ? page : null, output, root });
+    } finally {
+      discard();
+    }
   });
 }
 
