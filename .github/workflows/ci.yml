@@ -92,6 +92,7 @@ jobs:
         with:
           node-version: 22
       - run: node corpus/build.mjs
+      - run: node --test --test-force-exit corpus/*.test.mjs
       - run: cargo test --locked --release -p octavo exact_corpus_and_byte_price -- --ignored --nocapture
 
   binary:
@@ -100,10 +101,24 @@ jobs:
     timeout-minutes: 30
     outputs:
       playwright: ${{ steps.playwright.outputs.version }}
+      shards: ${{ steps.changes.outputs.shards }}
+      tests: ${{ steps.changes.outputs.tests }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 HEAD -- verify corpus .github/workflows/ci.yml; then
+            shards='[1]'; tests=octavo
+          else
+            shards='[1, 2, 3]'; tests=all
+          fi
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
       - id: playwright
         run: |
           version=$(jq -er '.dependencies["playwright-core"]' verify/package.json)
@@ -125,8 +140,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
-        total: [6]
+        shard: ${{ fromJSON(needs.binary.outputs.shards) }}
+        total: [3]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.binary.outputs.playwright }}-noble
@@ -150,15 +165,21 @@ jobs:
           cache-dependency-path: verify/package-lock.json
       - run: npm ci
         working-directory: verify
+      - name: Test what uses the octavo binary
+        if: needs.binary.outputs.tests == 'octavo'
+        working-directory: verify
+        run: node --test --test-force-exit e2e.test.mjs loader.test.mjs
       - name: Run this shard
+        if: needs.binary.outputs.tests == 'all'
         working-directory: verify
         env:
           OCTAVO_TEST_SHARD: ${{ matrix.shard }}/${{ matrix.total }}
         run: |
-          others=$(ls *.test.mjs engines/*.test.mjs | grep -v -e '^verifier\.' -e '^adversary\.')
+          whole=$(grep -L '/shard.mjs' *.test.mjs engines/*.test.mjs)
+          split=$(grep -l '/shard.mjs' *.test.mjs engines/*.test.mjs)
           status=0
-          node --test --test-force-exit --test-shard=${{ matrix.shard }}/${{ matrix.total }} $others || status=1
-          node --test --test-force-exit verifier.test.mjs adversary.test.mjs || status=1
+          node --test --test-force-exit --test-shard=${{ matrix.shard }}/${{ matrix.total }} $whole || status=1
+          node --test --test-force-exit $split || status=1
           exit $status
 
   browser-result:

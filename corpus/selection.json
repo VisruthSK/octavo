@@ -109,7 +109,7 @@
         "table"
       ]
     },
-    "tier": "subset"
+    "tier": "full"
   },
   {
     "id": "quarto-cli-crossrefs-all-docx",
@@ -1185,7 +1185,7 @@
         "table"
       ]
     },
-    "tier": "full"
+    "tier": "subset"
   },
   {
     "id": "quarto-cli-extensions-owned-local-template",
@@ -1578,7 +1578,7 @@
       "svgs": 0,
       "markers": []
     },
-    "tier": "full"
+    "tier": "subset"
   },
   {
     "id": "quarto-cli-playwright-dashboard-axe-accessibility",
@@ -3165,7 +3165,7 @@
         "table"
       ]
     },
-    "tier": "full"
+    "tier": "subset"
   },
   {
     "id": "quarto-cli-playwright-revealjs-light-dark-content",
@@ -3192,34 +3192,6 @@
       ]
     },
     "tier": "full"
-  },
-  {
-    "id": "quarto-cli-playwright-revealjs-links-id",
-    "format": "slides",
-    "group": "playwright",
-    "category": "quarto-cli-slides",
-    "source": {
-      "name": "quarto-cli",
-      "path": "playwright/revealjs/links-id.qmd"
-    },
-    "quarto": "1.11.9",
-    "features": {
-      "bytes": 4093886,
-      "scriptBytes": 347330,
-      "styleBytes": 76058,
-      "imageBytes": 618698,
-      "fontBytes": 0,
-      "svgs": 1,
-      "markers": [
-        "slides",
-        "mathjax",
-        "math",
-        "crossRefs",
-        "iframe",
-        "table"
-      ]
-    },
-    "tier": "subset"
   },
   {
     "id": "quarto-cli-playwright-revealjs-logo-footer",
@@ -4254,30 +4226,6 @@
     "tier": "full"
   },
   {
-    "id": "quarto-cli-smoke-all-2023-03-03-article-layout-tabs-callouts-3280",
-    "format": "html",
-    "group": "smoke-all/2023",
-    "category": "quarto-cli-html",
-    "source": {
-      "name": "quarto-cli",
-      "path": "smoke-all/2023/03/03/article-layout/tabs-callouts-3280.qmd"
-    },
-    "quarto": "1.11.9",
-    "features": {
-      "bytes": 1205071,
-      "scriptBytes": 158693,
-      "styleBytes": 341401,
-      "imageBytes": 0,
-      "fontBytes": 240384,
-      "svgs": 1,
-      "markers": [
-        "tabset",
-        "callout"
-      ]
-    },
-    "tier": "full"
-  },
-  {
     "id": "quarto-cli-smoke-all-2023-03-07-issue-2997",
     "format": "html",
     "group": "smoke-all/2023",
@@ -4349,27 +4297,6 @@
         "iframe",
         "table"
       ]
-    },
-    "tier": "full"
-  },
-  {
-    "id": "quarto-cli-smoke-all-2023-03-28-remote-resources",
-    "format": "html",
-    "group": "smoke-all/2023",
-    "category": "quarto-cli-html",
-    "source": {
-      "name": "quarto-cli",
-      "path": "smoke-all/2023/03/28/remote-resources.qmd"
-    },
-    "quarto": "1.11.9",
-    "features": {
-      "bytes": 1369986,
-      "scriptBytes": 158693,
-      "styleBytes": 341401,
-      "imageBytes": 167600,
-      "fontBytes": 240384,
-      "svgs": 1,
-      "markers": []
     },
     "tier": "full"
   },
@@ -4605,27 +4532,6 @@
       "markers": [
         "callout"
       ]
-    },
-    "tier": "full"
-  },
-  {
-    "id": "quarto-cli-smoke-all-2023-05-24-unshortcode",
-    "format": "html",
-    "group": "smoke-all/2023",
-    "category": "quarto-cli-html",
-    "source": {
-      "name": "quarto-cli",
-      "path": "smoke-all/2023/05/24/unshortcode.qmd"
-    },
-    "quarto": "1.11.9",
-    "features": {
-      "bytes": 1341665,
-      "scriptBytes": 158693,
-      "styleBytes": 341401,
-      "imageBytes": 140128,
-      "fontBytes": 240384,
-      "svgs": 1,
-      "markers": []
     },
     "tier": "full"
   },
@@ -5129,27 +5035,6 @@
     "tier": "full"
   },
   {
-    "id": "quarto-cli-smoke-all-2023-11-27-7704",
-    "format": "html",
-    "group": "smoke-all/2023",
-    "category": "quarto-cli-html",
-    "source": {
-      "name": "quarto-cli",
-      "path": "smoke-all/2023/11/27/7704.qmd"
-    },
-    "quarto": "1.11.9",
-    "features": {
-      "bytes": 1211226,
-      "scriptBytes": 158693,
-      "styleBytes": 341401,
-      "imageBytes": 9796,
-      "fontBytes": 240384,
-      "svgs": 1,
-      "markers": []
-    },
-    "tier": "full"
-  },
-  {
     "id": "quarto-cli-smoke-all-2023-11-28-6866",
     "format": "slides",
     "group": "smoke-all/2023",
@@ -5219,30 +5104,6 @@
       "fontBytes": 240384,
       "svgs": 1,
       "markers": []
-    },
-    "tier": "full"
-  },
-  {
-    "id": "quarto-cli-smoke-all-2023-12-08-7619",
-    "format": "html",
-    "group": "smoke-all/2023",
-    "category": "quarto-cli-html",
-    "source": {
-      "name": "quarto-cli",
-      "path": "smoke-all/2023/12/08/7619.qmd"
-    },
-    "quarto": "1.11.9",
-    "features": {
-      "bytes": 1303705,
-      "scriptBytes": 215608,
-      "styleBytes": 355766,
-      "imageBytes": 29388,
-      "fontBytes": 240384,
-      "svgs": 4,
-      "markers": [
-        "lightbox",
-        "video"
-      ]
     },
     "tier": "full"
   },
@@ -5462,7 +5323,7 @@
       "svgs": 1,
       "markers": []
     },
-    "tier": "full"
+    "tier": "subset"
   },
   {
     "id": "quarto-cli-smoke-all-2024-03-25-8770",
@@ -6061,34 +5922,6 @@
     "tier": "full"
   },
   {
-    "id": "quarto-cli-smoke-all-2024-09-02-10657",
-    "format": "slides",
-    "group": "smoke-all/2024",
-    "category": "quarto-cli-slides",
-    "source": {
-      "name": "quarto-cli",
-      "path": "smoke-all/2024/09/02/10657.qmd"
-    },
-    "quarto": "1.11.9",
-    "features": {
-      "bytes": 4093886,
-      "scriptBytes": 347330,
-      "styleBytes": 76058,
-      "imageBytes": 618698,
-      "fontBytes": 0,
-      "svgs": 1,
-      "markers": [
-        "slides",
-        "mathjax",
-        "math",
-        "crossRefs",
-        "iframe",
-        "table"
-      ]
-    },
-    "tier": "full"
-  },
-  {
     "id": "quarto-cli-smoke-all-2024-09-13-issue-10340",
     "format": "dashboard",
     "group": "smoke-all/2024",
@@ -6382,32 +6215,6 @@
       "fontBytes": 240384,
       "svgs": 1,
       "markers": [
-        "table"
-      ]
-    },
-    "tier": "full"
-  },
-  {
-    "id": "quarto-cli-smoke-all-2024-10-29-9803",
-    "format": "slides",
-    "group": "smoke-all/2024",
-    "category": "quarto-cli-slides",
-    "source": {
-      "name": "quarto-cli",
-      "path": "smoke-all/2024/10/29/9803.qmd"
-    },
-    "quarto": "1.11.9",
-    "features": {
-      "bytes": 3510637,
-      "scriptBytes": 347330,
-      "styleBytes": 76058,
-      "imageBytes": 36694,
-      "fontBytes": 0,
-      "svgs": 1,
-      "markers": [
-        "slides",
-        "mathjax",
-        "iframe",
         "table"
       ]
     },
@@ -7420,7 +7227,7 @@
         "table"
       ]
     },
-    "tier": "subset"
+    "tier": "full"
   },
   {
     "id": "quarto-cli-smoke-all-2026-07-13-issue-14684",
@@ -7488,7 +7295,7 @@
         "navbar"
       ]
     },
-    "tier": "subset"
+    "tier": "full"
   },
   {
     "id": "quarto-cli-smoke-all-2026-07-13-issue-14684-theme-none",
@@ -8406,7 +8213,7 @@
         "darkToggle"
       ]
     },
-    "tier": "full"
+    "tier": "subset"
   },
   {
     "id": "quarto-cli-smoke-all-brand-logo-theme-dark-mode-yes-dark-logo",
@@ -8452,7 +8259,7 @@
       "svgs": 0,
       "markers": []
     },
-    "tier": "full"
+    "tier": "subset"
   },
   {
     "id": "quarto-cli-smoke-all-brand-typography-load-fonts-without-use",
@@ -9613,7 +9420,7 @@
         "video"
       ]
     },
-    "tier": "subset"
+    "tier": "full"
   },
   {
     "id": "quarto-cli-smoke-all-lightbox-pandoc-figure",
@@ -10688,7 +10495,7 @@
         "toc"
       ]
     },
-    "tier": "subset"
+    "tier": "full"
   },
   {
     "id": "quarto-cli-text-highlighting-markdown-quarto-syntax",
