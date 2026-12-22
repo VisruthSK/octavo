@@ -138,7 +138,7 @@ const inDirectory = (directory, work) => {
 const failureReason = ({ stderr, code, timedOut }) =>
   stderr.trim().split("\n").at(-1)?.slice(0, 120) || (timedOut ? "render timed out" : `quarto exited with code ${code}`);
 
-const pool = async (items, limit, work) => {
+export const pool = async (items, limit, work) => {
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(limit, items.length) }, async () => {
@@ -275,24 +275,25 @@ export async function renderSelected({ jobs = 4, tier = "full", shard, engine = 
   return done;
 }
 
-export async function renderLinked(entry) {
+export async function withLinkedRender(entry, work) {
   const source = readJson(sourcesPath).find((candidate) => candidate.name === entry.source.name);
   const root = await fetchSource(source);
   const file = join(root, entry.source.path);
-  const home = dirname(file);
+  const directory = dirname(file);
   const stem = basename(file, ".qmd");
-  const page = join(home, `${stem}.html`);
-  const files = join(home, `${stem}_files`);
-  const octavoPage = join(home, `${stem}.octavo.html`);
+  const page = join(directory, `${stem}.html`);
+  const output = join(directory, `${stem}.octavo.html`);
   const discard = () => {
-    rmSync(page, { force: true });
-    rmSync(files, { recursive: true, force: true });
-    rmSync(octavoPage, { force: true });
+    for (const path of [page, output, join(directory, `${stem}_files`)]) rmSync(path, { recursive: true, force: true });
   };
-  return inDirectory(home, async () => {
+  return inDirectory(directory, async () => {
     discard();
-    const outcome = await render(file, undefined, false);
-    return { ...outcome, page: existsSync(page) ? page : null, directory: home, root, stem, discard };
+    try {
+      await render(file, undefined, false);
+      return await work({ page: existsSync(page) ? page : null, output, root });
+    } finally {
+      discard();
+    }
   });
 }
 

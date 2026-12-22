@@ -1,10 +1,11 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { execFile } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { cpus } from "node:os";
+import { join, resolve } from "node:path";
 import { brotliCompressSync, constants } from "node:zlib";
 import { readCosts } from "../corpus/costs.mjs";
 import { shardSlice } from "../corpus/sharding.mjs";
-import { renderLinked, renderedPath } from "../corpus/upstream.mjs";
+import { pool, renderedPath, withLinkedRender } from "../corpus/upstream.mjs";
 import { engineName } from "./engines/index.mjs";
 import { browserIdentity, closeBrowser, verify } from "./verify.mjs";
 
@@ -18,6 +19,7 @@ const level = flag("level", "serve");
 const filter = new RegExp(flag("filter", "."));
 const browser = process.argv.includes("--browser");
 const binary = resolve(flag("binary", join(root, "target", "release", process.platform === "win32" ? "octavo.exe" : "octavo")));
+const jobs = Number(flag("jobs", cpus().length));
 const outDirectory = resolve(flag("out", join(root, "out", "linked")));
 const [position, count] = flag("shard", "").split("/").map(Number);
 const shard = count ? { index: position - 1, count } : undefined;
@@ -30,49 +32,43 @@ const selected = shardSlice(allEntries, shard, costs, engineName({})).filter((en
 
 const wire = (path) =>
   brotliCompressSync(readFileSync(path), { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).length;
-const octavo = (input, output) => {
-  const run = spawnSync(binary, [input, output, "--level", level, "--no-fetch"], { encoding: "utf8" });
-  return run.status === 0 ? { size: statSync(output).size, wire: wire(output) } : { error: (run.stderr.trim().split("\n")[0] ?? "").slice(0, 2000) };
+const octavo = (input, output) =>
+  new Promise((done) => {
+    execFile(binary, [input, output, "--level", level, "--no-fetch"], { encoding: "utf8" }, (error, _, stderr) =>
+      done(error ? { error: ((stderr || error.message).trim().split("\n")[0] ?? "").slice(0, 2000) } : { size: statSync(output).size, wire: wire(output) }),
+    );
+  });
+
+const check = (entry, embeddedFile) =>
+  withLinkedRender(entry, async ({ page, output, root: served }) => {
+    if (!page) return { note: "the linked render failed" };
+    const [embeddedRoute, linkedRoute] = await Promise.all([
+      octavo(embeddedFile, join(outDirectory, `${entry.id}.from-embedded.html`)),
+      octavo(page, output),
+    ]);
+    if (linkedRoute.error) return { embeddedRoute, linkedRoute, note: linkedRoute.error };
+    if (!browser) return { embeddedRoute, linkedRoute };
+    const report = await verify(page, output, { linked: true, roots: { original: served, optimized: served } });
+    return { embeddedRoute, linkedRoute, issues: report.flatMap(({ scenario, issues }) => issues.map((issue) => `${scenario}: ${issue}`)) };
+  });
+
+const outcome = ({ note, issues, embeddedRoute, linkedRoute }) => {
+  if (note) return `REFUSED ${note}`;
+  const verdict = !issues ? "" : issues.length ? `  FAIL ${issues[0].slice(0, 1500)}` : "  browser ok";
+  return `linked/embedded size ${(linkedRoute.size / embeddedRoute.size).toFixed(3)}${verdict}`;
 };
 
 if (browser) await browserIdentity();
 mkdirSync(outDirectory, { recursive: true });
-const rows = [];
-for (const entry of selected) {
-  const row = { id: entry.id };
-  try {
-    const embeddedFile = renderedPath(entry.id);
-    if (!existsSync(embeddedFile)) {
-      rows.push({ ...row, note: `missing rendered embedded file: ${embeddedFile}` });
-      continue;
-    }
-    const linked = await renderLinked(entry);
-    if (!linked.page) {
-      linked.discard?.();
-      rows.push({ ...row, note: "the linked render failed" });
-      continue;
-    }
-    const embeddedRoute = octavo(embeddedFile, join(outDirectory, `${entry.id}.from-embedded.html`));
-    const stem = linked.stem ?? basename(linked.page, ".html");
-    const linkedOutput = join(linked.directory, `${stem}.octavo.html`);
-    const linkedRoute = octavo(linked.page, linkedOutput);
-    Object.assign(row, { embeddedRoute, linkedRoute });
-    if (linkedRoute.error) row.note = linkedRoute.error;
-    else if (browser) {
-      const report = await verify(linked.page, linkedOutput, { linked: true, roots: { original: linked.root, optimized: linked.root } });
-      const issues = report.flatMap(({ scenario, issues: found }) => found.map((issue) => `${scenario}: ${issue}`));
-      row.issues = issues;
-    }
-    rmSync(linkedOutput, { force: true });
-    linked.discard?.();
-    rows.push(row);
-    const ratio = row.linkedRoute.size ? (row.linkedRoute.size / row.embeddedRoute.size).toFixed(3) : "-";
-    console.log(entry.id.padEnd(64), row.note ? `REFUSED ${row.note}` : `linked/embedded size ${ratio}${row.issues ? (row.issues.length ? `  FAIL ${row.issues[0].slice(0, 1500)}` : "  browser ok") : ""}`);
-  } catch (err) {
-    rows.push({ ...row, note: `exception: ${err?.message || err}` });
-    console.log(entry.id.padEnd(64), `ERROR ${err?.message || err}`);
-  }
-}
+const rows = selected.map(({ id }) => ({ id }));
+await pool([...selected.entries()], jobs, async ([at, entry]) => {
+  const embeddedFile = renderedPath(entry.id);
+  const result = existsSync(embeddedFile)
+    ? await check(entry, embeddedFile).catch((error) => ({ note: `exception: ${error?.message || error}` }))
+    : { note: `missing rendered embedded file: ${embeddedFile}` };
+  Object.assign(rows[at], result);
+  console.log(entry.id.padEnd(64), outcome(result));
+});
 if (browser) await closeBrowser();
 
 const worked = rows.filter((row) => row.linkedRoute && !row.note && row.embeddedRoute?.size);
