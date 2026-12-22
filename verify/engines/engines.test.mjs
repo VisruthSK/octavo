@@ -17,6 +17,7 @@ const shape = {
   isolated: "boolean",
   contextOptions: "object",
   placeholderStyle: "boolean",
+  inheritsCursor: "boolean",
   pixel: "object",
   noise: "object",
   launch: "function",

@@ -1050,7 +1050,7 @@ export async function capture(
           return index ? `${index.h}.${index.v}` : "none";
         }).catch(() => "unknown");
         setPhase(`interaction sweep step ${index} slide ${slideNumber}`);
-        if (slideDeck && index === HOVER) await setRevealCursorDelay(page, 0);
+        if (slideDeck && index === HOVER && engine.inheritsCursor) await setRevealCursorDelay(page, 0);
         const acted = await interact(page).catch((error) => errors.push(`interaction ${index}: ${error.message}`));
         const quiet = slideDeck ? (index === NAVIGATION ? 1200 : 400) : QUIET;
         await wait(`interaction sweep step ${index} slide ${slideNumber}`, { quiet });
