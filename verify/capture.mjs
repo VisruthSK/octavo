@@ -884,7 +884,7 @@ export async function capture(
     const page = await context.newPage();
     const errors = [];
     const requests = [];
-    const network = trackNetwork(page, requests, linked);
+    const network = trackNetwork(page, requests, linked || Boolean(root));
     const { openRequests } = network;
     let missingFiles = linked ? 0 : undefined;
     page.on("pageerror", (error) => errors.push(engine.normalizeError(error.message)));
@@ -892,7 +892,13 @@ export async function capture(
       if (message.type() !== "error") return;
       errors.push(engine.normalizeError(message.text()));
     });
-    if (linked) page.on("response", (response) => { if (response.status() === 404 && response.url().startsWith("http://localhost/")) missingFiles += 1; });
+    if (linked || root) {
+      page.on("response", (response) => {
+        if (response.status() !== 404 || !response.url().startsWith("http://localhost/")) return;
+        if (linked) missingFiles += 1;
+        else requests.push(response.url());
+      });
+    }
     const knownLongLived = new Set(longLived ?? []);
     const waits = [];
     const wait = async (name, options = {}) => {

@@ -242,10 +242,11 @@ octavo _site _site --in-place  # rewrites in place, which cannot be undone
 node verify/site.mjs _site _site.min   # compare every page in Chromium, add --lossy after --lossy-images
 ```
 
-Octavo reads every page, builds one index of the words used by all pages and all scripts, and then changes each shared file once:
+Octavo reads every page, builds one index of the words used by all pages and all scripts, and then changes each page and each shared file once:
 
 | File | What happens |
 |---|---|
+| Pages | Inline scripts, styles and embedded images are optimized as in a single page. A script of 1 KB or more that several pages repeat, such as the one Quarto writes at the end of every page, moves into one file under `site_libs/octavo/` that those pages load. A page without footnotes, citations or cross-references stops loading Tippy |
 | Stylesheets that a page links, and any they import | Rules are pruned against the whole site's index, so a rule stays if any page needs it, and the sheet is minified |
 | Scripts that a page loads | Minified, as a module or a classic script according to how the page loads it |
 | WOFF, TrueType and OpenType fonts | Converted to WOFF2, and the `url()` that names them is rewritten. With text font subsetting (default, disabled by `--no-subset-fonts`) the text fonts are also cut to the characters that any page, script, stylesheet or JSON file of the site can show, and stay whole when one of those files cannot be read. The original font is removed unless another file mentions its name |
@@ -255,7 +256,7 @@ Run it on a complete, fresh render of the site. Octavo removes every style rule 
 
 The output is written in full before any of it is published. Octavo builds the whole tree in a staging directory next to the output, checks that every file it planned is there with the planned size, and only then promotes the tree with renames. If anything fails, the staging directory is removed and the previous output stays untouched. An earlier build's files that are no longer part of the site do not survive.
 
-Pages and every other file are copied unchanged, and files keep their names, so the site works as before and browsers still cache each shared file once. Text fonts are also cut by default to the characters that any page, script, stylesheet or JSON file of the site can show, including text that only the search index reveals; when one of those files cannot be read or `--no-subset-fonts` is given, every text font stays whole. With `--lossy-images`, PNG and JPEG images that every page draws at a known width are re-encoded once as AVIF or WebP at the largest width any page draws them at, under the new format's name, with the pages' `src` attributes rewritten to match; every other image is recompressed losslessly or left as it is, and a browser that has cached a file under its old content needs to revalidate it, so serve optimized files with a new URL or a short cache lifetime.
+Every other file is copied unchanged, and files keep their names, so the site works as before and browsers still cache each shared file once. Text fonts are also cut by default to the characters that any page, script, stylesheet or JSON file of the site can show, including text that only the search index reveals; when one of those files cannot be read or `--no-subset-fonts` is given, every text font stays whole. With `--lossy-images`, PNG and JPEG images that every page draws at a known width are re-encoded once as AVIF or WebP at the largest width any page draws them at, under the new format's name, with the pages' `src` attributes rewritten to match; every other image is recompressed losslessly or left as it is, and a browser that has cached a file under its old content needs to revalidate it, so serve optimized files with a new URL or a short cache lifetime.
 
 Only regular files are read. A symbolic link that points at a regular file inside the site is copied as a regular file, and a symbolic link that points outside the site is an error that names the path. Any other kind of entry, such as a named pipe or a device, is an error too, so nothing is left out silently.
 
