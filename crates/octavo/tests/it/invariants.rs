@@ -213,6 +213,18 @@ proptest! {
     }
 }
 
+#[test]
+fn a_font_that_maps_a_character_to_a_missing_glyph_is_kept_whole() {
+    let mut font = include_bytes!("../data/octavo-test.ttf").to_vec();
+    const LOW_BYTE_OF_FIRST_MAPPED_CHARACTER: usize = 441;
+    assert_eq!(font[LOW_BYTE_OF_FIRST_MAPPED_CHARACTER], b'A');
+    font[LOW_BYTE_OF_FIRST_MAPPED_CHARACTER] = 0;
+    let html = font_page("font/ttf", "truetype", &font);
+    for mode in MODES {
+        assert!(optimize(&html, &Options::new(mode)).is_ok(), "{mode}");
+    }
+}
+
 fn font_page(mime: &str, format: &str, font: &[u8]) -> String {
     page(
         &format!(

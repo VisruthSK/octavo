@@ -635,6 +635,7 @@ impl Transcoded {
 }
 
 const MAX_GLYF_LENGTH_FOR_TRANSFORM: u32 = 131_070;
+const HEAD_LENGTH: usize = 54;
 
 fn transform_glyf_loca(sfnt: &[u8]) -> bool {
     Sfnt::new(sfnt).is_ok_and(|font| {
@@ -677,9 +678,37 @@ fn convert(
     })
 }
 
+fn can_be_subsetted(font: &Sfnt, chars: &HashSet<char>) -> bool {
+    let Ok(maxp) = font.maxp() else {
+        return false;
+    };
+    let has_whole_head = font
+        .table_data(SfntTag::new(b"head"))
+        .is_some_and(|head| head.len() >= HEAD_LENGTH);
+    let glyphs = u32::from(maxp.num_glyphs());
+    let maps_to_missing_glyph = font
+        .cmap()
+        .ok()
+        .into_iter()
+        .chain(font.dmap().ok().map(|dmap| dmap.as_cmap()))
+        .any(|cmap| {
+            cmap.encoding_records()
+                .iter()
+                .filter_map(|record| record.subtable(cmap.offset_data()).ok())
+                .any(|subtable| {
+                    chars.iter().any(|&c| {
+                        subtable
+                            .map_codepoint(c)
+                            .is_some_and(|glyph| glyph.to_u32() >= glyphs)
+                    })
+                })
+        });
+    has_whole_head && !maps_to_missing_glyph
+}
+
 fn subsetted(sfnt: &[u8], chars: &HashSet<char>) -> Option<Vec<u8>> {
     let font = Sfnt::new(sfnt).ok()?;
-    if font.maxp().is_err() {
+    if !can_be_subsetted(&font, chars) {
         return None;
     }
     let mut unicodes = IntSet::empty();
