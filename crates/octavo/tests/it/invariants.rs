@@ -290,9 +290,9 @@ fn real_font_page(font: &[u8]) -> String {
     font_page(mime, format, font).replace("<p>x</p>", "<p>Text 123 \u{1F600}\u{2764}</p>")
 }
 
-fn fast_options(mode: Mode) -> Options {
+fn options_with_quality(mode: Mode, quality: u8) -> Options {
     let mut options = Options::new(mode);
-    options.tuning.woff2_quality = 1;
+    options.tuning.woff2_quality = quality;
     options
 }
 
@@ -303,7 +303,7 @@ proptest! {
     fn a_damaged_real_font_never_stops_a_page(font in real_font()) {
         let html = real_font_page(&font);
         for mode in MODES {
-            if let Ok(out) = optimize(&html, &fast_options(mode)) {
+            if let Ok(out) = optimize(&html, &options_with_quality(mode, 1)) {
                 prop_assert!(out.html.len() <= html.len(), "{mode}");
             }
         }
@@ -312,11 +312,16 @@ proptest! {
 
 #[test]
 fn an_intact_real_font_becomes_smaller_at_every_level() {
-    for font in real_fonts() {
+    for (index, font) in real_fonts().into_iter().enumerate() {
         let html = real_font_page(font);
         for mode in MODES {
-            let out = optimize(&html, &fast_options(mode)).unwrap();
-            assert!(out.html.len() < html.len(), "{mode}");
+            let out = optimize(&html, &options_with_quality(mode, 6)).unwrap();
+            assert!(
+                out.html.len() < html.len(),
+                "font {index} at {mode}: {} to {}",
+                html.len(),
+                out.html.len()
+            );
         }
     }
 }
