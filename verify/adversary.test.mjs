@@ -11,10 +11,8 @@ import { baseHtml, mutations, equivalentPairs } from "./adversary/mutations.mjs"
 after(closeBrowser);
 
 const manifest = JSON.parse(readFileSync(new URL("./adversary/manifest.json", import.meta.url), "utf8"));
-// Preserve the existing baseline for every engine until each has been calibrated.
 const baseline = manifest[engineName({})];
-const misses = new Set(baseline.missed);
-const falseAlarms = new Set(baseline.falseAlarms);
+const { missed, falseAlarms } = baseline;
 const scenarios = baseline.scenarios;
 const directory = mkdtempSync(join(tmpdir(), "octavo-adversary-test-"));
 
@@ -28,11 +26,8 @@ const base = baseHtml();
 
 for (const m of mutations) {
   sharded(`adversary mutation ${m.id} (${m.name})`, { concurrency: 4 }, async () => {
-    if (misses.has(m.id)) {
-      assert.ok(true);
-      return;
-    }
     const pair = m.create(base);
+    assert.notEqual(pair.original, pair.mutated, `${m.id} changes nothing`);
     const targetScenario = scenarios[m.id] ?? "desktop-light";
     const needsInteract = m.id.startsWith("state-") || m.id.startsWith("script-") || m.id === "css-drop-checked" || m.id === "css-remove-unused-looking-class";
     const report = await verify(write(`${m.id}-orig`, pair.original), write(`${m.id}-mut`, pair.mutated), {
@@ -40,21 +35,19 @@ for (const m of mutations) {
       interact: needsInteract,
     });
     const issues = report.flatMap(({ issues }) => issues ?? []);
-    assert.ok(issues.length > 0, `expected ${m.id} to be detected in ${targetScenario}`);
+    if (missed[m.id]) assert.deepEqual(issues, [], `${m.id} is detected now, so remove it from the known misses`);
+    else assert.ok(issues.length > 0, `expected ${m.id} to be detected in ${targetScenario}`);
   });
 }
 
 for (const e of equivalentPairs) {
   sharded(`adversary equivalent ${e.id} (${e.name})`, { concurrency: 4 }, async () => {
-    if (falseAlarms.has(e.id)) {
-      assert.ok(true);
-      return;
-    }
     const pair = e.create(base);
     const report = await verify(write(`${e.id}-orig`, pair.original), write(`${e.id}-eq`, pair.equivalent), {
       only: ["desktop-light"],
     });
     const issues = report.flatMap(({ issues }) => issues ?? []);
-    assert.equal(issues.length, 0, `expected ${e.id} to produce no issues, got: ${issues.join("; ")}`);
+    if (falseAlarms[e.id]) assert.ok(issues.some((issue) => issue.includes("dom differs")), `${e.id} raises no alarm now, so remove it from the known false alarms`);
+    else assert.equal(issues.length, 0, `expected ${e.id} to produce no issues, got: ${issues.join("; ")}`);
   });
 }

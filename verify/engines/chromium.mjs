@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { executableFingerprint } from "./fingerprint.mjs";
 import { delimiter, join } from "node:path";
 import { canonicalStyle } from "../styles.mjs";
+import { passiveStates } from "./passive.mjs";
 
 export { focus } from "./pointer.mjs";
 
@@ -48,7 +49,7 @@ export const identity = (browser, { args = [], channel = "" } = {}) => {
 export const settle = (page, settlePage, options) => settlePage(page, options);
 export const normalizeError = (message) => message;
 
-export async function forcedStates(page, selector, observe, onPhase = () => {}) {
+export async function forcedStates(page, selector, observe, onPhase = () => {}, { passive = false } = {}) {
   const session = await page.context().newCDPSession(page);
   await session.send("DOM.enable");
   await session.send("CSS.enable");
@@ -75,6 +76,10 @@ export async function forcedStates(page, selector, observe, onPhase = () => {}) 
   await page.evaluate(() => {
     delete window[Symbol.for("octavo.interactive")];
   });
+  if (passive) {
+    onPhase("forcedStates passive elements");
+    states.push(...await passiveStates(page, session, selector));
+  }
   await session.detach();
   return { states, checks };
 }

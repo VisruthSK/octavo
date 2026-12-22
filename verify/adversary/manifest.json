@@ -1,19 +1,17 @@
 {
   "chromium": {
-    "missed": [
-      "css-length-hundredth-px",
-      "css-change-custom-prop-default",
-      "script-reorder-requests",
-      "asset-drop-font-weight",
-      "state-active-non-interactive"
-    ],
-    "falseAlarms": [
-      "equiv-attr-order",
-      "equiv-comment-removal",
-      "equiv-block-whitespace",
-      "equiv-trailing-semicolon",
-      "equiv-boolean-attr"
-    ],
+    "missed": {
+      "css-length-hundredth-px": "0.01px is below Chromium's layout unit of 1/64px, so nothing moves",
+      "css-change-custom-prop-default": "no rule or script reads the property",
+      "script-reorder-requests": "requests sent together have no fixed order, so only the set is compared"
+    },
+    "falseAlarms": {
+      "equiv-attr-order": "the serialized DOM is compared exactly",
+      "equiv-comment-removal": "the serialized DOM is compared exactly",
+      "equiv-block-whitespace": "the serialized DOM is compared exactly",
+      "equiv-trailing-semicolon": "the serialized DOM is compared exactly",
+      "equiv-boolean-attr": "the serialized DOM is compared exactly"
+    },
     "scenarios": {
       "css-drop-rule": "desktop-light",
       "css-color-channel-1": "desktop-light",
