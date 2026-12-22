@@ -426,6 +426,15 @@ jobs:
           echo /opt/quarto/bin >> "$GITHUB_PATH"
       - run: node verify/sites.mjs
 
+  site:
+    name: Site mode
+    needs: [plan, sites]
+    if: always() && needs.plan.outputs.tier != 'select' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.sites.result }}" = success
+
   costs:
     name: Update shard costs
     needs: [plan, engines]
