@@ -6,7 +6,7 @@ import { readCosts } from "../corpus/costs.mjs";
 import { shardSlice } from "../corpus/sharding.mjs";
 import { renderLinked, renderedPath } from "../corpus/upstream.mjs";
 import { engineName } from "./engines/index.mjs";
-import { closeBrowser, verify } from "./verify.mjs";
+import { browserIdentity, closeBrowser, verify } from "./verify.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const flag = (name, fallback) => {
@@ -35,6 +35,7 @@ const octavo = (input, output) => {
   return run.status === 0 ? { size: statSync(output).size, wire: wire(output) } : { error: (run.stderr.trim().split("\n")[0] ?? "").slice(0, 2000) };
 };
 
+if (browser) await browserIdentity();
 mkdirSync(outDirectory, { recursive: true });
 const rows = [];
 for (const entry of selected) {

@@ -103,6 +103,8 @@ export function computeWireSizes(results, jobMs = Infinity) {
 
 export const ignoredArchiveNoJsIssue = (issue) => !issue.startsWith("check incomplete:") && !issue.startsWith("crashed:") && !issue.includes("screenshot missing") && !issue.includes("capture timed out") && !issue.includes("verification deadline reached");
 
+export const dismissedIssue = (level, scenario, issue) => level === "archive" && scenario === "no-js" && ignoredArchiveNoJsIssue(issue);
+
 export const generateReport = formatReport;
 export function formatReport(results, options = {}) {
   const {
@@ -486,7 +488,7 @@ export async function runCorpus() {
       const docStarted = Date.now();
       inFlight.set(docId, { id: docId, level: plans.map((p) => p.level).join(","), startedAt: docStarted });
       try {
-        const measured = await verifyLevels(original, plans.map(({ level, path, optimized }) => ({ level, path, key: optimized })), { deadlineReached, captureCache });
+        const measured = await verifyLevels(original, plans.map(({ level, path, optimized }) => ({ level, path, key: optimized })), { deadlineReached, captureCache, dismissed: dismissedIssue });
         timing.original += measured.timing.original;
         timing.optimized += measured.timing.optimized;
         timing.compare += measured.timing.compare;
@@ -522,11 +524,7 @@ export async function runCorpus() {
               await revalidateVerdict(
                 plan.key,
                 true,
-                async () => report.every(({ scenario, issues }) =>
-                  plan.level === "archive" && scenario === "no-js"
-                    ? issues.every(ignoredArchiveNoJsIssue)
-                    : !issues.length,
-                ),
+                async () => report.every(({ scenario, issues }) => issues.every((issue) => dismissedIssue(plan.level, scenario, issue))),
               );
             } catch (error) {
               entry.problems.push(error.message);
@@ -536,7 +534,7 @@ export async function runCorpus() {
           const issues = [];
           for (const { scenario, issues: found } of report) {
             for (const issue of found) {
-              if (entry.level === "archive" && scenario === "no-js" && ignoredArchiveNoJsIssue(issue)) continue;
+              if (dismissedIssue(entry.level, scenario, issue)) continue;
               issues.push(`${engineTag}${scenario}: ${issue}`);
             }
           }

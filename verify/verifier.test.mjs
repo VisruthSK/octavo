@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { closeBrowser, verify, withTimeout } from "./verify.mjs";
+import { scenariosFor } from "./capture.mjs";
+import { closeBrowser, verify, verifyLevels, withTimeout } from "./verify.mjs";
 import { checksOf, engine, engineNames, launch } from "./engines/index.mjs";
 import { focus } from "./engines/pointer.mjs";
 import { sharded } from "./shard.mjs";
@@ -95,11 +96,11 @@ const breakages = [
 ];
 
 const reducedExclusions = {
-  "a dropped keyframes rule": ["motion", "the reduced sets omit the motion preference"],
-  "a changed animation duration": ["motion", "the reduced sets omit the motion preference"],
-  "a dropped tablet media rule": ["tablet", "the reduced sets omit the tablet viewport"],
-  "a dropped dark rule": ["desktop-dark", "the reduced sets omit dark color scheme"],
-  "a dropped print rule": ["print", "the reduced sets omit print media"],
+  "a dropped keyframes rule": "the reduced sets omit the motion preference",
+  "a changed animation duration": "the reduced sets omit the motion preference",
+  "a dropped tablet media rule": "the reduced sets omit the tablet viewport",
+  "a dropped dark rule": "the reduced sets omit dark color scheme",
+  "a dropped print rule": "the reduced sets omit print media",
 };
 
 const failingScenarios = (report) => report.filter(({ issues }) => issues.length).map(({ scenario }) => scenario);
@@ -115,24 +116,20 @@ const reducedCase = ([name, change]) => {
   return [name, original, page(change(base))];
 };
 
+const reducedLevels = [...Map.groupBy(["exact", "portable", "archive"], (level) => JSON.stringify(scenariosFor(level))).values()].map(([level]) => level);
+
 for (const [at, breakage] of breakages.entries()) {
-  const name = breakage[0];
-  sharded(`reduced scenario sets preserve the serve-set proof for ${name} outside explicit exclusions`, async () => {
-    const [, original, optimized] = reducedCase(breakage);
-    const originalFile = write(`reduced-${at}-original`, original);
-    const changedFile = write(`reduced-${at}-changed`, optimized);
-    if (reducedExclusions[name]) {
-      const [scenario, reason] = reducedExclusions[name];
-      const serve = failingScenarios(await verify(originalFile, changedFile, { only: [scenario] }));
-      assert.ok(serve.includes(scenario), `${name} was not caught by its listed exclusion: ${reason}`);
-      return;
-    }
-    const missed = [];
-    for (const level of ["portable", "archive"]) {
-      if (!failingScenarios(await verify(originalFile, changedFile, { level })).length) missed.push(`${name} escaped ${level}`);
-    }
-    assert.deepEqual(missed, []);
-  });
+  const [name, , expected] = breakage;
+  for (const level of reducedLevels) {
+    sharded(`the reduced ${level} set preserves the serve-set proof for ${name} outside explicit exclusions`, async () => {
+      const covered = scenariosFor(level).some((scenario) => scenario.name === expected);
+      assert.equal(covered, !reducedExclusions[name], reducedExclusions[name] ?? `${level} omits ${expected}`);
+      if (!covered) return;
+      const [, original, optimized] = reducedCase(breakage);
+      const report = await verify(write(`reduced-${at}-original`, original), write(`reduced-${at}-changed`, optimized), { level, only: [expected] });
+      assert.deepEqual(failingScenarios(report), [expected]);
+    });
+  }
 }
 
 const loaderBreakages = [
@@ -145,11 +142,11 @@ const loaderBreakages = [
 const loaderShell = (script) => page("body{margin:8px}", `<h1 id="target">initial</h1><script>window.target=document.getElementById('target');window.order=[];${script}</script>`);
 
 for (const [at, [name, expected, changed]] of loaderBreakages.entries()) {
-  for (const level of ["portable", "archive"]) {
+  for (const level of reducedLevels) {
     sharded(`the ${level} scenarios catch the loader restoration breakage: ${name}`, async () => {
       const originalFile = write(`loader-${at}-${level}-original`, loaderShell(expected));
       const changedFile = write(`loader-${at}-${level}-changed`, loaderShell(changed));
-      assert.ok(failingScenarios(await verify(originalFile, changedFile, { level })).length, `${name} escaped ${level}`);
+      assert.ok(failingScenarios(await verify(originalFile, changedFile, { level, only: ["desktop-light"] })).length, `${name} escaped ${level}`);
     });
   }
 }
@@ -169,7 +166,7 @@ sharded("a changed text node is caught", async () => {
 });
 
 sharded("a changed layout by a hundredth of a pixel is caught", async () => {
-  const failing = await scenariosFailing(page(base + ".t{width:100.00px}", "<div class=t>x</div>"), page(base + ".t{width:100.02px}", "<div class=t>x</div>"));
+  const failing = await scenariosFailing(page(base + ".t{width:100.00px}", "<div class=t>x</div>"), page(base + ".t{width:100.02px}", "<div class=t>x</div>"), ["desktop-light"]);
   assert.ok(failing.length > 0);
 });
 
@@ -178,6 +175,14 @@ sharded("a script moved from the head into the body is not a difference", async 
   const original = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>t</title><style>${base}</style>${script}</head><body><h1>Title</h1></body></html>`;
   const moved = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>t</title><style>${base}</style></head><body><h1>Title</h1>${script}</body></html>`;
   assert.deepEqual(await scenariosFailing(original, moved), []);
+});
+
+sharded("differences the caller dismisses are not captured again", async () => {
+  const original = write("dismissed-original", page(base));
+  const changed = write("dismissed-changed", page(base, "<h1>Title!</h1>"));
+  const { reports: [[{ issues, metrics }]] } = await verifyLevels(original, [{ level: "archive", path: changed, only: ["no-js"] }], { dismissed: () => true });
+  assert.ok(issues.length > 0);
+  assert.equal(metrics.recaptures, 0);
 });
 
 sharded("a dropped hover rule on a page with only a link is reported", async () => {
