@@ -80,8 +80,8 @@ jobs:
       linked_shards: ${{ steps.plan.outputs.linked_shards }}
       linked_count: ${{ steps.plan.outputs.linked_count }}
       verifier: ${{ steps.changes.outputs.verifier }}
-      originals: originals-${{ hashFiles('corpus/sources.json', 'corpus/selection.json', 'corpus/fonts.json', 'corpus/upstream.mjs') }}
-      captures: captures-${{ hashFiles('verify/*.mjs', 'verify/engines/*', 'verify/package-lock.json', 'corpus/*.mjs', 'corpus/selection.json', 'corpus/manifest.json', 'corpus/fonts.json') }}
+      originals: ${{ steps.keys.outputs.originals }}
+      captures: ${{ steps.keys.outputs.captures }}
       playwright: ${{ steps.playwright.outputs.version }}
     steps:
       - uses: actions/checkout@v7
@@ -94,6 +94,13 @@ jobs:
         run: |
           if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 HEAD -- verify .github/workflows/corpus.yml; then verifier=false; else verifier=true; fi
           echo "verifier=$verifier" >> "$GITHUB_OUTPUT"
+      - id: keys
+        env:
+          ORIGINALS: ${{ hashFiles('corpus/sources.json', 'corpus/selection.json', 'corpus/fonts.json', 'corpus/upstream.mjs') }}
+          CAPTURES: ${{ hashFiles('verify/*.mjs', 'verify/engines/*', 'verify/package-lock.json', 'corpus/*.mjs', 'corpus/selection.json', 'corpus/manifest.json', 'corpus/fonts.json') }}
+        run: |
+          echo "originals=originals-$ORIGINALS" >> "$GITHUB_OUTPUT"
+          echo "captures=captures-$CAPTURES" >> "$GITHUB_OUTPUT"
       - id: playwright
         run: |
           version=$(jq -er '.dependencies["playwright-core"]' verify/package.json)
