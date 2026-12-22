@@ -223,6 +223,9 @@ function observe({ lossy, probe, motion, linked, prints = [], placeholderStyle =
     img.removeAttribute(attribute);
     img.setAttribute(`pixels-${attribute}`, prints[at] ?? "skipped");
   }
+  if (lossy) {
+    for (const img of clone.querySelectorAll("img[src]:not([src*=':'])")) img.setAttribute("src", img.getAttribute("src").replace(/\.(png|jpe?g|webp|avif)(\?v=[0-9a-f]+)?$/i, ""));
+  }
   const roots = [document.documentElement, document.body].filter(Boolean);
   const elements = [
     ...roots,
@@ -637,6 +640,7 @@ async function digestOf(page, linked = false) {
       node.removeAttribute("data-src");
       if (linked) node.removeAttribute("srcset");
     }
+    for (const img of clone.querySelectorAll("img[src]:not([src*=':'])")) img.setAttribute("src", img.getAttribute("src").replace(/\.(png|jpe?g|webp|avif)(\?v=[0-9a-f]+)?$/i, ""));
     const html = `${clone.outerHTML}|${scrollX},${scrollY}|${innerWidth}x${innerHeight}`;
     return html;
   }, linked);
@@ -884,7 +888,7 @@ export async function capture(
     const page = await context.newPage();
     const errors = [];
     const requests = [];
-    const network = trackNetwork(page, requests, linked);
+    const network = trackNetwork(page, requests, linked || Boolean(root));
     const { openRequests } = network;
     let missingFiles = linked ? 0 : undefined;
     page.on("pageerror", (error) => errors.push(engine.normalizeError(error.message)));
@@ -892,7 +896,13 @@ export async function capture(
       if (message.type() !== "error") return;
       errors.push(engine.normalizeError(message.text()));
     });
-    if (linked) page.on("response", (response) => { if (response.status() === 404 && response.url().startsWith("http://localhost/")) missingFiles += 1; });
+    if (linked || root) {
+      page.on("response", (response) => {
+        if (response.status() !== 404 || !response.url().startsWith("http://localhost/")) return;
+        if (linked) missingFiles += 1;
+        else requests.push(response.url());
+      });
+    }
     const knownLongLived = new Set(longLived ?? []);
     const waits = [];
     const wait = async (name, options = {}) => {
