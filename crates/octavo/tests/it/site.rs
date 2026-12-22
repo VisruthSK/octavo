@@ -894,7 +894,7 @@ fn a_plan_knows_every_output_file() {
         .unwrap();
     assert_eq!(
         page.size,
-        fs::metadata(input.join("index.html")).unwrap().len()
+        fs::metadata(input.join("index.html")).unwrap().len() + "?v=00000000".len() as u64
     );
 }
 
@@ -1121,7 +1121,7 @@ fn stylesheets_that_import_each_other_are_both_written() {
         ),
     );
     let (out, _) = run(&site);
-    assert!(out.read("one.css").contains("red") && out.read("two.css").contains("blue"));
+    assert!(out.read("one.css").contains("red") && out.read("two.css").contains(".b{"));
     link_version(&out.read("one.css"), "two.css");
 }
 
