@@ -203,7 +203,10 @@ fn css_rewrites<'i>(
                 }
             }
             Token::WhiteSpace(slice) => {
-                pending_ws = Some((start..parser.position().byte_index(), slice.len()));
+                let current = (start..parser.position().byte_index(), slice.len());
+                if let Some((earlier, _)) = pending_ws.replace(current) {
+                    edits.spaces.push((earlier, ""));
+                }
             }
             _ => {
                 if let Some((ws_range, len)) = pending_ws.take() {
@@ -1480,6 +1483,17 @@ mod tests {
                 ..
             }
         )));
+    }
+
+    #[test]
+    fn exact_shortens_a_stylesheet_with_comments_between_rules() {
+        let html = "<html><style>\n/* one */\n.a { color: red; }\n\n/* two */\n\n.a /* three */ .b { margin: 1px  2px; }\n/*! kept */\n</style></html>";
+        let out = optimize(html, &Options::new(Mode::Exact)).unwrap();
+        assert_eq!(
+            out.html,
+            "<html><style>.a{color:red;}.a .b{margin:1px 2px;}/*! kept */</style></html>"
+        );
+        assert!(out.warnings.is_empty());
     }
 
     #[test]
