@@ -130,13 +130,73 @@ fn a_named_output_directory_is_used() {
 }
 
 #[test]
-fn audit_is_refused_for_a_directory() {
+fn a_directory_audit_shows_the_savings_and_writes_nothing() {
+    let root = scratch();
+    let input = root.join("_site");
+    fs::create_dir_all(&input).unwrap();
+    site(&input);
+    let output = octavo(&[input.as_os_str(), "--audit".as_ref()]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("stylesheets"), "{stdout}");
+    assert!(stdout.contains("exact level"), "{stdout}");
+    assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn packed_levels_are_refused_for_a_directory() {
     let root = scratch();
     site(&root);
-    let output = octavo(&[root.as_os_str(), "--audit".as_ref()]);
-    assert!(!output.status.success(), "{output:?}");
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("--audit"), "{stderr}");
+    for level in ["portable", "archive"] {
+        let output = octavo(&[root.as_os_str(), "--level".as_ref(), level.as_ref()]);
+        assert!(!output.status.success(), "{output:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("not a directory"), "{stderr}");
+    }
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_directory_run_names_its_level() {
+    let root = scratch();
+    let input = root.join("_site");
+    fs::create_dir_all(&input).unwrap();
+    site(&input);
+    for (arguments, level) in [(&[][..], "[exact,"), (&["--level", "serve"][..], "[serve,")] {
+        let mut all = vec![input.as_os_str()];
+        all.extend(
+            arguments
+                .iter()
+                .map(|argument| argument.as_ref() as &std::ffi::OsStr),
+        );
+        let output = octavo(&all);
+        assert!(output.status.success(), "{output:?}");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains(level), "{stdout}");
+    }
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn lossy_images_at_the_exact_level_warn() {
+    let root = scratch();
+    let input = root.join("_site");
+    fs::create_dir_all(&input).unwrap();
+    site(&input);
+    let warned = |arguments: &[&str]| {
+        let mut all = vec![input.as_os_str()];
+        all.extend(
+            arguments
+                .iter()
+                .map(|argument| argument.as_ref() as &std::ffi::OsStr),
+        );
+        let output = octavo(&all);
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8_lossy(&output.stderr).contains("--lossy-images has no effect")
+    };
+    assert!(warned(&["--lossy-images"]));
+    assert!(!warned(&["--lossy-images", "--level", "serve"]));
     let _ = fs::remove_dir_all(&root);
 }
 
