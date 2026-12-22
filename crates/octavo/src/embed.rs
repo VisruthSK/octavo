@@ -1009,7 +1009,7 @@ pub(crate) fn closes_script(text: &str) -> bool {
 fn is_loading_attribute(name: &AttrName) -> bool {
     match name {
         AttrName::Src => true,
-        AttrName::Other(written) => matches!(written.as_str(), "integrity" | "crossorigin"),
+        AttrName::Other(written) => matches!(written.as_ref(), "integrity" | "crossorigin"),
         _ => false,
     }
 }
@@ -1023,7 +1023,7 @@ fn runs_in_place(tag: &Tag) -> bool {
     });
     classic
         && !tag.attrs.iter().any(|attr| {
-            matches!(&attr.name, AttrName::Other(written) if matches!(written.as_str(), "defer" | "async" | "nomodule"))
+            matches!(&attr.name, AttrName::Other(written) if matches!(written.as_ref(), "defer" | "async" | "nomodule"))
         })
 }
 

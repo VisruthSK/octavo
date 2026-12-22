@@ -128,7 +128,7 @@ fn candidate<'a>(src: &'a str, tag: &Tag<'a>, mode: Mode) -> Option<Candidate<'a
     let attrs = tag
         .attrs
         .iter()
-        .filter(|attr| !redundant(&attr.name, &attr.value))
+        .filter(|attr| !redundant(&attr.name, attr.value))
         .cloned()
         .collect();
     Some(Candidate { kind, text, attrs })
@@ -156,7 +156,7 @@ fn has_event_handler(text: &str) -> bool {
 fn call_site(index: usize, kind: Kind, attrs: &[Attribute]) -> String {
     let attrs: BTreeMap<&str, &str> = attrs
         .iter()
-        .map(|attr| (attr.name.as_str(), attr.value.as_str()))
+        .map(|attr| (attr.name.as_str(), attr.value))
         .collect();
     let extra = match (kind, attrs.is_empty()) {
         (Kind::Script, true) => String::new(),

@@ -51,13 +51,13 @@ struct Decoded {
 }
 
 struct EncodedUri<'a> {
-    attr: AttrName,
+    attr: AttrName<'a>,
     value: &'a str,
     converted: Option<String>,
 }
 
 struct Candidate<'a> {
-    tag: &'a Tag,
+    tag: &'a Tag<'a>,
     uris: Vec<EncodedUri<'a>>,
 }
 
@@ -96,7 +96,7 @@ pub(crate) fn stage(
                 .filter(|attr| matches!(attr.name, AttrName::Src | AttrName::DataSrc))
                 .map(|attr| EncodedUri {
                     attr: attr.name.clone(),
-                    value: &attr.value,
+                    value: attr.value,
                     converted: None,
                 })
                 .collect(),

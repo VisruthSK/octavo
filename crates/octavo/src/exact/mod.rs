@@ -923,7 +923,7 @@ fn tag_edits(
             && !attr.value.contains('&')
             && let Some(span) = &attr.value_span
         {
-            let mut input = ParserInput::new(&attr.value);
+            let mut input = ParserInput::new(attr.value);
             let mut parser = Parser::new(&mut input);
             let mut found = Vec::new();
             if urls(&mut parser, false, &mut found).is_ok() {
