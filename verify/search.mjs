@@ -39,6 +39,11 @@ function serve(directory) {
 const FOUND = ".aa-Item";
 const NOTHING_FOUND = ".quarto-search-no-results:not(.no-query)";
 
+const isPanelRounded = () => {
+  const panel = document.querySelector("#quarto-search-results .aa-Panel");
+  return !panel || Number.isInteger(parseFloat(panel.style.top));
+};
+
 async function search(browser, port, { page: path, query, found }) {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: "reduce" });
   try {
@@ -49,9 +54,9 @@ async function search(browser, port, { page: path, query, found }) {
     page.on("response", (response) => response.status() >= 400 && problems.push(`${response.status()} ${new URL(response.url()).pathname}`));
     await page.goto(`http://127.0.0.1:${port}/${path}`, { waitUntil: "load" });
     await page.locator("#quarto-search .aa-DetachedSearchButton, #quarto-search .aa-Input").first().click();
-    await page.mouse.move(1199, 799);
     await page.locator(".aa-Input").first().fill(query);
     await page.locator(found ? FOUND : NOTHING_FOUND).first().waitFor();
+    await page.waitForFunction(isPanelRounded);
     await page.evaluate(() => document.fonts.ready);
     const results = await page.locator(FOUND).evaluateAll((items) => items.map((item) => item.textContent.replace(/\s+/g, " ").trim()));
     return { results, problems, screenshot: PNG.sync.read(await page.screenshot({ animations: "disabled" })) };
