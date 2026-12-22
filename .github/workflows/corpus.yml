@@ -155,6 +155,11 @@ jobs:
     needs: plan
     if: needs.plan.outputs.tier == 'select'
     runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright }}-noble
+      options: --init --ipc=host
+    env:
+      HOME: /root
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7
@@ -163,6 +168,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: verify/package-lock.json
+      - run: npm ci
+        working-directory: verify
       - run: |
           curl -fsSL --retry 5 -o quarto.tar.gz https://github.com/quarto-dev/quarto-cli/releases/download/v1.11.9/quarto-1.11.9-linux-amd64.tar.gz
           mkdir -p /opt/quarto
@@ -172,7 +181,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: selection
-          path: corpus/selection.json
+          path: |
+            corpus/selection.json
+            corpus/excluded.json
 
   build:
     name: Build
