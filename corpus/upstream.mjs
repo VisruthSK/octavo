@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { basename, dirname, join, posix, relative } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { cacheDirectory } from "./build.mjs";
 import { readCosts } from "./costs.mjs";
 import { featuresOf, selectStratified } from "./select.mjs";
@@ -110,7 +111,7 @@ export const featureOf = (path) => {
 
 const render = (file, outputDirectory, embed = true) =>
   new Promise((done) => {
-    const child = spawn(quarto, ["render", file, ...(embed ? ["-M", "embed-resources:true"] : []), ...(outputDirectory ? ["--output-dir", outputDirectory] : []), "--quiet"], {
+    const child = spawn(quarto, ["render", file, ...(embed ? ["-M", "embed-resources:true"] : []), ...(outputDirectory ? ["--output-dir", outputDirectory] : []),], {
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stderr = "";
@@ -136,7 +137,7 @@ const inDirectory = (directory, work) => {
 };
 
 const failureReason = ({ stderr, code, timedOut }) =>
-  stderr.trim().split("\n").at(-1)?.slice(0, 120) || (timedOut ? "render timed out" : `quarto exited with code ${code}`);
+  timedOut ? "render timed out" : (stripVTControlCharacters(stderr).match(/^(?:ERROR|\w*Error): .*/m)?.[0].slice(0, 200) ?? `quarto exited with code ${code}`);
 
 export const pool = async (items, limit, work) => {
   let next = 0;
