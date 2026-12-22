@@ -1,28 +1,31 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 export const directory = join(root, "corpus", ".cache", "verdicts");
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-const verifierSources = (folder) =>
-  readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(folder, entry.name);
-    if (entry.isDirectory()) return entry.name === "node_modules" ? [] : verifierSources(path);
-    return entry.name.endsWith(".mjs") && !entry.name.endsWith(".test.mjs") ? [path] : [];
-  });
+const IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*"(\.{1,2}\/[^"]+)"/g;
+
+const importsOf = (path, found = new Set()) => {
+  if (found.has(path)) return found;
+  found.add(path);
+  for (const [, target] of readFileSync(path, "utf8").matchAll(IMPORT)) importsOf(join(dirname(path), target), found);
+  return found;
+};
+
+export const verifierSources = (folder = folderOf()) =>
+  [...importsOf(join(folder, "verify.mjs")), join(folder, "corpus.mjs"), join(folder, "package-lock.json")]
+    .map((path) => relative(folder, path).replaceAll("\\", "/"))
+    .sort();
 
 const folderOf = () => join(root, "verify");
 
 const hashVerifier = (folder) => {
-  const names = verifierSources(folder)
-    .map((path) => relative(folder, path).replaceAll("\\", "/"))
-    .sort()
-    .concat("package-lock.json");
   const hash = createHash("sha256");
-  for (const name of names) {
+  for (const name of verifierSources(folder)) {
     hash.update(name);
     hash.update(readFileSync(join(folder, name)));
   }
@@ -37,8 +40,8 @@ export const verifierHash = (folder = folderOf()) => {
   return remembered;
 };
 
-export const verdictKey = ({ original, optimized, level, verifier, browser, scenarios, version }) =>
-  sha256([original, optimized, level, verifier, browser, scenarios, version].join("\n"));
+export const verdictKey = ({ original, optimized, level, verifier, browser, version }) =>
+  sha256([original, optimized, level, verifier, browser, version].join("\n"));
 
 export const shouldRevalidate = (key, percent) => {
   if (!Number.isFinite(percent) || percent < 0 || percent > 100) throw new RangeError("revalidate must be between 0 and 100");
