@@ -17,6 +17,10 @@ All notable changes to this project are documented in this file. The format is b
 - Site mode writes the whole tree into a staging directory next to the output, checks that every planned file is there with the planned size, and only then promotes the tree with renames. The promotion is a sequence of renames and not a single atomic operation: the old output is renamed aside, the staged tree takes its place, and the old tree is deleted afterwards. A run that fails before the promotion removes the staging directory and leaves the previous output byte for byte as it was, and a file from an earlier run that is no longer part of the site does not survive.
 - Site mode reads regular files only. A symbolic link that points at a regular file inside the site is copied as a regular file, and one that points outside the site is an error that names the path. Any other kind of entry is an error too, so nothing is left out silently.
 
+### Fixed
+
+- Site mode: `--lossy-images` now re-encodes images that have a declared width and a relative `max-width`, such as the `max-width: 100%` that Quarto puts on every image. They were always skipped. A width rule for another part of the site, such as the images of a listing table, no longer counts for every image either. Together these made the option do nothing on a normal Quarto site.
+
 ## [0.1.1] - 2026-11-14
 
 ### Changed

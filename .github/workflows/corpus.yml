@@ -398,8 +398,8 @@ jobs:
           path: out/linked/report.md
           if-no-files-found: ignore
 
-  site:
-    name: Site mode
+  sites:
+    name: Site mode (${{ matrix.browser }})
     needs: [plan, build]
     if: needs.plan.outputs.tier != 'select' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -407,9 +407,13 @@ jobs:
       image: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright }}-noble
       options: --init --ipc=host
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     env:
       HOME: /root
-      OCTAVO_BROWSER: chromium
+      OCTAVO_BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -431,12 +435,16 @@ jobs:
           mkdir -p /opt/quarto
           tar -xzf quarto.tar.gz -C /opt/quarto --strip-components=1
           echo /opt/quarto/bin >> "$GITHUB_PATH"
-      - run: quarto render corpus/sites/basic
-      - run: target/release/octavo corpus/sites/basic/_site corpus/sites/basic/_site.min
-      - run: node site.mjs ../corpus/sites/basic/_site ../corpus/sites/basic/_site.min
-        working-directory: verify
-      - run: node search.mjs ../corpus/sites/basic/_site ../corpus/sites/basic/_site.min
-        working-directory: verify
+      - run: node verify/sites.mjs
+
+  site:
+    name: Site mode
+    needs: [plan, sites]
+    if: always() && needs.plan.outputs.tier != 'select' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.sites.result }}" = success
 
   costs:
     name: Update shard costs

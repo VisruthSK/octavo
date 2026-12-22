@@ -1,0 +1,98 @@
+{
+  "sources": [
+    {
+      "name": "quarto-examples",
+      "url": "https://github.com/quarto-dev/quarto-examples/archive/92f83a96612518e6f779eab88e8e3b50ad9d0147.tar.gz",
+      "sha256": "5e92cc5e7cc52a71786083e607157c14647e76f663d29d449bebdf5f15a60054",
+      "prefix": "quarto-examples-92f83a96612518e6f779eab88e8e3b50ad9d0147/",
+      "license": "none stated, used only as test input and never redistributed"
+    },
+    {
+      "name": "dev-notes",
+      "url": "https://github.com/quarto-dev/dev-notes/archive/e08c59023d1820eda56f644c91f03ed6b93b81e7.tar.gz",
+      "sha256": "2c282eb96949e19b7bc00063b6d8a57177ea12ac86af52d887d34deb12356982",
+      "prefix": "dev-notes-e08c59023d1820eda56f644c91f03ed6b93b81e7/",
+      "license": "none stated, used only as test input and never redistributed"
+    }
+  ],
+  "sites": [
+    {
+      "name": "basic",
+      "path": "corpus/sites/basic",
+      "searches": [
+        {
+          "page": "about.html",
+          "query": "ŋħ",
+          "found": true
+        },
+        {
+          "page": "index.html",
+          "query": "zébra",
+          "found": true
+        },
+        {
+          "page": "index.html",
+          "query": "zzzzqx",
+          "found": false
+        }
+      ]
+    },
+    {
+      "name": "brand",
+      "source": "quarto-examples",
+      "path": "brand/brand-simple-dark-mode",
+      "searches": [
+        {
+          "page": "index.html",
+          "query": "subheading",
+          "found": true
+        }
+      ]
+    },
+    {
+      "name": "listings",
+      "source": "quarto-cli",
+      "path": "listings",
+      "searches": []
+    },
+    {
+      "name": "blog",
+      "source": "quarto-cli",
+      "path": "playwright/blog/multi-listing-blog",
+      "searches": [
+        {
+          "page": "index.html",
+          "query": "gamma",
+          "found": true
+        }
+      ]
+    },
+    {
+      "name": "book",
+      "source": "quarto-cli",
+      "path": "search/issue-10285",
+      "searches": [
+        {
+          "page": "index.html",
+          "query": "find me",
+          "found": true
+        }
+      ]
+    },
+    {
+      "name": "dev-notes",
+      "source": "dev-notes",
+      "path": ".",
+      "searches": [
+        {
+          "page": "about.html",
+          "query": "engine",
+          "found": true
+        }
+      ],
+      "omit": [
+        "perf"
+      ]
+    }
+  ]
+}

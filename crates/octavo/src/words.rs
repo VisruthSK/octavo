@@ -39,7 +39,7 @@ fn fingerprint(word: &str) -> u64 {
     hasher.finish()
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct Words {
     set: HashSet<String>,
     long: HashSet<u64>,
