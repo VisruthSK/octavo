@@ -7,7 +7,8 @@ use clap::{
 use indicatif::{ProgressBar, ProgressStyle};
 use octavo::{
     Error as OctavoError, ImageEncoding, ImageFormat, Loaded, Mode, Options, Quality, Resources,
-    SiteKind, Transform, Tuning, Warning, embed_resources, optimize, optimize_directory,
+    SiteKind, SiteReport, Transform, Tuning, Warning, audit_directory, embed_resources, optimize,
+    optimize_directory,
 };
 use std::{
     collections::{BTreeMap, HashSet},
@@ -93,7 +94,8 @@ const EXAMPLES: &str = "\
 Examples:
   octavo report.html                     write report.min.html
   octavo deck.html --level serve          keep the page working without JavaScript
-  octavo deck.html --lossy-images        smaller, but images are not pixel-exact
+  octavo deck.html --level serve --lossy-images
+                                         smaller, but images are not pixel-exact
   octavo report.html --maximum           the smallest output, however long it takes
   octavo report.html --audit             show what each step would save
   octavo _site                           optimize a rendered site's shared files once";
@@ -392,13 +394,19 @@ fn main() -> ExitCode {
     } else {
         FetchPolicy::Fetch
     };
+    if options.images.is_some() && options.mode == Mode::Exact {
+        eprintln!(
+            "{WARN}warning{WARN:#}: --lossy-images has no effect at the exact level, add --level serve"
+        );
+    }
     let result = if input.is_dir() {
-        if let Some(level) = level.filter(|level| *level != Mode::Serve) {
+        if matches!(options.mode, Mode::Portable | Mode::Archive) {
             Err(format!(
-                "--level {level} works on one file, not a directory"
+                "--level {} works on one file, not a directory",
+                options.mode
             ))
         } else if audit_only {
-            Err("--audit works on one file, not a directory".to_string())
+            audit_site(&input, &options)
         } else {
             run_site(&input, output, &options, in_place)
         }
@@ -535,6 +543,43 @@ fn run_site(
     progress.set_message("optimizing the shared files");
     let report = optimize_directory(input, &output, options).map_err(|e| e.to_string())?;
     progress.finish_and_clear();
+    let saved = site_table(&report);
+    let after = report.bytes.saturating_sub(saved);
+    println!(
+        "\n{} {DIM}[{}, {} pages, {} files, {:.1?}]{DIM:#} {}",
+        output.display(),
+        options.mode,
+        report.pages,
+        report.files,
+        started.elapsed(),
+        site_summary(&report, after)
+    );
+    Ok(())
+}
+
+fn audit_site(input: &Path, options: &Options) -> Result<(), String> {
+    let progress = spinner();
+    progress.set_message("optimizing the shared files");
+    let report = audit_directory(input, options).map_err(|e| e.to_string())?;
+    progress.finish_and_clear();
+    let saved = site_table(&report);
+    println!(
+        "\n{} level: {}",
+        options.mode,
+        site_summary(&report, report.bytes.saturating_sub(saved))
+    );
+    Ok(())
+}
+
+fn site_summary(report: &SiteReport, after: u64) -> String {
+    if after < report.bytes {
+        summary(report.bytes as usize, after as usize)
+    } else {
+        size(report.bytes as usize)
+    }
+}
+
+fn site_table(report: &SiteReport) -> u64 {
     for warning in &report.warnings {
         eprintln!("{WARN}warning{WARN:#}: {warning}");
     }
@@ -559,25 +604,10 @@ fn run_site(
             size(total.before.saturating_sub(total.after)),
         );
     }
-    let saved: usize = by_kind
+    by_kind
         .values()
-        .map(|total| total.before.saturating_sub(total.after))
-        .sum();
-    let before = report.bytes as usize;
-    let after = before.saturating_sub(saved);
-    println!(
-        "\n{} {DIM}[{} pages, {} files, {:.1?}]{DIM:#} {}",
-        output.display(),
-        report.pages,
-        report.files,
-        started.elapsed(),
-        if after < before {
-            summary(before, after)
-        } else {
-            size(before)
-        }
-    );
-    Ok(())
+        .map(|total| total.before.saturating_sub(total.after) as u64)
+        .sum()
 }
 
 fn site_kind_name(kind: SiteKind) -> &'static str {

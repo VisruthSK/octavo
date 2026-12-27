@@ -12,11 +12,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- `--audit` works on a directory. The library function is `audit_directory`.
+- `--lossy-images` prints a warning at the `exact` level, where it has no effect.
 - **Breaking:** the library has one function per job. `optimize(html, &options)` replaces `optimize(html, mode)` and `simplify(html, options)?.pack(mode)`, and `Options::mode` holds the level, so the options and the level can no longer disagree. `Options::new(mode)` gives the defaults for a level.
 - **Breaking:** `Options::tuning` takes a `Tuning` and replaces `Options::compression`. `Tuning::BALANCED` and `Tuning::MAXIMUM` replace `Compression::Balanced` and `Compression::Maximum`.
 - **Breaking:** `Applied::target` and the target of `Warning::OracleRejected` are text.
 - The `exact` level works on several cores, which makes it about twice as fast on pages with several fonts or images.
-- The default level is `exact`, in the command line and for `Mode::default()`. A plain `octavo page.html` now writes only provably equivalent changes; pass `--level serve` for the previous default. Directories accept no `--level` other than `serve`.
+- The default level is `exact`, in the command line and for `Mode::default()`. A plain `octavo page.html` now writes only provably equivalent changes; pass `--level serve` for the previous default. This includes directories, which accept `exact` and `serve`, and the result line names the level.
 - Site mode: `--lossy-images` now re-encodes PNG and JPEG images that a directory's pages share instead of being refused. Each image file is encoded once as AVIF or WebP, at the largest width any page draws it at, taken from the `width` attributes, inline styles and stylesheets of the pages; the image keeps its size when any use of it cannot be sized, and the pages' `src` attributes are rewritten to the new format's name. PNGs with partial transparency, images referenced outside `<img>` tags and images whose size is unknown stay lossless.
 - Site mode: text fonts are cut to the characters that any page, script, stylesheet or JSON file of the site can show, including the text that only `search.json` reveals. When one of those files cannot be read or `--no-subset-fonts` is given, every text font stays whole.
 - Site mode writes the whole tree into a staging directory next to the output, checks that every planned file is there with the planned size, and only then promotes the tree with renames. The promotion is a sequence of renames and not a single atomic operation: the old output is renamed aside, the staged tree takes its place, and the old tree is deleted afterwards. A run that fails before the promotion removes the staging directory and leaves the previous output byte for byte as it was, and a file from an earlier run that is no longer part of the site does not survive.
@@ -28,6 +30,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- The `exact` level keeps the license notices in scripts unless `--strip-licenses` is given. It dropped them before.
 - Site mode: `--lossy-images` now re-encodes images that have a declared width and a relative `max-width`, such as the `max-width: 100%` that Quarto puts on every image. They were always skipped. A width rule for another part of the site, such as the images of a listing table, no longer counts for every image either. Together these made the option do nothing on a normal Quarto site.
 
 ## [0.1.1] - 2026-11-14
