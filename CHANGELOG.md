@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- Unused libraries are removed only from pages that Quarto 1 made, or that name no generator.
 - Site mode moves the license notices of the shared files it changes into one file, `site_libs/octavo/licenses.txt`, which lists each notice once with its files. This includes the notices of subsetted fonts, which were lost before.
 - `--audit` works on a directory. The library function is `audit_directory`.
 - `--lossy-images` prints a warning at the `exact` level, where it has no effect.

@@ -190,6 +190,28 @@ fn inline_modules_are_never_packed() {
 }
 
 #[test]
+fn only_pages_of_quarto_1_lose_its_libraries() {
+    let clipboard = format!("/*! clipboard.js v2.0.11 */{}", "var q=1;".repeat(400));
+    let keeps_library = |generator: &str| {
+        let head = format!("{generator}<script>{clipboard}</script>");
+        serve(&page(&head, "<p>x</p>")).contains("clipboard.js v2")
+    };
+    assert!(!keeps_library(""));
+    assert!(!keeps_library(
+        r#"<meta charset="utf-8"><meta name="generator" content="quarto-1.11.9">"#
+    ));
+    assert!(!keeps_library(
+        r#"<meta content="quarto-99.9.9" name="Generator">"#
+    ));
+    assert!(keeps_library(
+        r#"<meta name="generator" content="quarto-2.0.1">"#
+    ));
+    assert!(keeps_library(
+        r#"<meta name="generator" content="another tool">"#
+    ));
+}
+
+#[test]
 fn code_annotations_keep_tippy_and_popper() {
     let tippy = format!(
         "/*! require(\"@popperjs/core\") */{}",
