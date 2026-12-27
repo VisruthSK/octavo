@@ -185,7 +185,7 @@ fn css_rewrites<'i>(
     edits: &mut CssEdits,
     statement: &mut Vec<(Range<usize>, String)>,
 ) -> Result<(), ParseError<'i, ()>> {
-    let mut prev_token: Option<String> = None;
+    let mut follows_structure = true;
     let mut pending_ws: Option<(Range<usize>, usize)> = None;
     loop {
         let begin = parser.position();
@@ -207,17 +207,11 @@ fn css_rewrites<'i>(
             }
             _ => {
                 if let Some((ws_range, len)) = pending_ws.take() {
-                    let is_prev_structural = matches!(
-                        prev_token.as_deref(),
-                        None | Some(
-                            "CurlyBracketBlock" | "end:}" | "Semicolon" | "Comma" | "Colon"
-                        )
-                    );
                     let is_next_structural = matches!(
                         &token,
                         Token::CurlyBracketBlock | Token::Semicolon | Token::Comma
                     );
-                    if is_prev_structural || is_next_structural {
+                    if follows_structure || is_next_structural {
                         edits.spaces.push((ws_range, ""));
                     } else if len > 1 {
                         edits.spaces.push((ws_range, " "));
@@ -231,13 +225,13 @@ fn css_rewrites<'i>(
                         {
                             edits.values.push((start..end, shorter));
                         }
-                        prev_token = Some("Other".to_string());
+                        follows_structure = false;
                     }
                     Token::Hash(digits) | Token::IDHash(digits) => {
                         if let Some(shorter) = shorter_hex(digits) {
                             statement.push((start..end, shorter));
                         }
-                        prev_token = Some("Other".to_string());
+                        follows_structure = false;
                     }
                     Token::CurlyBracketBlock
                     | Token::Function(_)
@@ -265,20 +259,20 @@ fn css_rewrites<'i>(
                         if !parser.slice_from(inside).ends_with(close) {
                             return Err(parser.new_custom_error(()));
                         }
-                        prev_token = Some(if close == '}' { "end:}" } else { "end:)" }.to_string());
+                        follows_structure = close == '}';
                     }
                     Token::Semicolon => {
                         edits.values.append(statement);
-                        prev_token = Some("Semicolon".to_string());
+                        follows_structure = true;
                     }
                     Token::Comma => {
-                        prev_token = Some("Comma".to_string());
+                        follows_structure = true;
                     }
                     Token::Colon => {
-                        prev_token = Some("Colon".to_string());
+                        follows_structure = true;
                     }
                     _ => {
-                        prev_token = Some("Other".to_string());
+                        follows_structure = false;
                     }
                 }
             }
