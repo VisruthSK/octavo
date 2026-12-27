@@ -4,6 +4,7 @@ use crate::{
     words::Words,
 };
 use cssparser::{ParseError, Parser, ParserInput, Token};
+use flate2::{Decompress, FlushDecompress};
 use lightningcss::{
     properties::{Property, font::FontFamily},
     rules::{
@@ -24,7 +25,7 @@ use read_fonts::{
     types::{GlyphId, NameId, Tag as SfntTag},
 };
 use skrifa::{FontRef, MetadataProvider, raw::TableProvider, string::StringId};
-use std::{borrow::Cow, collections::HashSet, convert::Infallible, ops::Range};
+use std::{borrow::Cow, collections::HashSet, convert::Infallible, error::Error, ops::Range};
 
 const WESTERN_TEXT: [Range<u32>; 3] = [0x20..0x250, 0x2000..0x2070, 0x20A0..0x20D0];
 const QUOTES: [char; 2] = ['"', '\''];
@@ -159,6 +160,26 @@ pub(crate) struct Rewritten {
     pub(crate) kept_whole: Vec<(String, usize)>,
 }
 
+pub(crate) fn unpacked(bytes: &[u8]) -> Option<Cow<'_, [u8]>> {
+    match bytes.get(..4)? {
+        b"wOFF" => wuff::decompress_woff1_with_custom_z(bytes, &mut inflated)
+            .ok()
+            .map(Cow::Owned),
+        b"wOF2" => wuff::decompress_woff2(bytes).ok().map(Cow::Owned),
+        _ => Some(Cow::Borrowed(bytes)),
+    }
+}
+
+fn inflated(compressed: &[u8], length: usize) -> Result<Vec<u8>, Box<dyn Error>> {
+    let possible = compressed.len().saturating_mul(LARGEST_DEFLATE_RATIO);
+    if length > possible.min(LARGEST_FONT_TABLE) {
+        return Err("the font claims more data than it can hold".into());
+    }
+    let mut table = Vec::with_capacity(length);
+    Decompress::new(true).decompress_vec(compressed, &mut table, FlushDecompress::Finish)?;
+    Ok(table)
+}
+
 pub(crate) fn exact_transcode(
     bytes: &[u8],
     tuning: Tuning,
@@ -173,11 +194,7 @@ pub(crate) fn exact_transcode(
     {
         return Some(woff2);
     }
-    let sfnt = match bytes.get(..4)? {
-        b"wOFF" => Cow::Owned(wuff::decompress_woff1(bytes).ok()?),
-        b"wOF2" => Cow::Owned(wuff::decompress_woff2(bytes).ok()?),
-        _ => Cow::Borrowed(bytes),
-    };
+    let sfnt = unpacked(bytes)?;
     let woff2 = ttf2woff2::encode_with_options(
         &sfnt,
         ttf2woff2::EncodeOptions {
@@ -570,11 +587,7 @@ fn transcode(
     tuning: Tuning,
 ) -> Option<Transcoded> {
     let quality = tuning.woff2_quality.min(11);
-    let sfnt: Cow<[u8]> = match bytes.get(..4)? {
-        b"wOFF" => Cow::Owned(wuff::decompress_woff1(bytes).ok()?),
-        b"wOF2" => Cow::Owned(wuff::decompress_woff2(bytes).ok()?),
-        _ => Cow::Borrowed(bytes),
-    };
+    let sfnt = unpacked(bytes)?;
     let kept_whole =
         category == FontCategory::Text && chars.is_some() && !subsetting_is_exact(&sfnt);
     let chars = if kept_whole { None } else { chars };
@@ -635,6 +648,9 @@ impl Transcoded {
 }
 
 const MAX_GLYF_LENGTH_FOR_TRANSFORM: u32 = 131_070;
+const HEAD_LENGTH: usize = 54;
+const LARGEST_DEFLATE_RATIO: usize = 1032;
+const LARGEST_FONT_TABLE: usize = 128 << 20;
 
 fn transform_glyf_loca(sfnt: &[u8]) -> bool {
     Sfnt::new(sfnt).is_ok_and(|font| {
@@ -677,9 +693,37 @@ fn convert(
     })
 }
 
+fn can_be_subsetted(font: &Sfnt, chars: &HashSet<char>) -> bool {
+    let Ok(maxp) = font.maxp() else {
+        return false;
+    };
+    let has_whole_head = font
+        .table_data(SfntTag::new(b"head"))
+        .is_some_and(|head| head.len() >= HEAD_LENGTH);
+    let glyphs = u32::from(maxp.num_glyphs());
+    let maps_to_missing_glyph = font
+        .cmap()
+        .ok()
+        .into_iter()
+        .chain(font.dmap().ok().map(|dmap| dmap.as_cmap()))
+        .any(|cmap| {
+            cmap.encoding_records()
+                .iter()
+                .filter_map(|record| record.subtable(cmap.offset_data()).ok())
+                .any(|subtable| {
+                    chars.iter().any(|&c| {
+                        subtable
+                            .map_codepoint(c)
+                            .is_some_and(|glyph| glyph.to_u32() >= glyphs)
+                    })
+                })
+        });
+    has_whole_head && !maps_to_missing_glyph
+}
+
 fn subsetted(sfnt: &[u8], chars: &HashSet<char>) -> Option<Vec<u8>> {
     let font = Sfnt::new(sfnt).ok()?;
-    if font.maxp().is_err() {
+    if !can_be_subsetted(&font, chars) {
         return None;
     }
     let mut unicodes = IntSet::empty();
@@ -815,5 +859,13 @@ mod tests {
     fn a_font_without_one_or_with_no_font_at_all_has_none() {
         assert!(!has_positioning(&sfnt_with(b"head", &[0; 16])));
         assert!(!has_positioning(b"not a font"));
+    }
+
+    #[test]
+    fn a_table_that_claims_more_than_it_can_hold_is_refused() {
+        let empty_stream = [0x78, 0x9C, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01];
+        assert!(super::inflated(&empty_stream, 0).unwrap().is_empty());
+        assert!(super::inflated(&empty_stream, 1 << 20).is_err());
+        assert!(super::inflated(&vec![0; 1 << 20], 1 << 30).is_err());
     }
 }

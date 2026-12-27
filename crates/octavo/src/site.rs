@@ -593,6 +593,9 @@ fn plan_directory(input: &Path, options: &Options) -> Result<SitePlan, SiteError
         writes.insert(key, smaller);
     }
 
+    let linked = linked_files(&pages, &finished.done, &writes, &dropped);
+    dropped.retain(|key| !linked.contains(key));
+
     if !options.strip_licenses {
         let existing = sources
             .get(NOTICES_FILE)
@@ -1075,6 +1078,56 @@ fn px_number(value: &str) -> Option<u32> {
         .ok()
         .filter(|px| *px >= 0.0 && px.is_finite())
         .map(|px| px.ceil() as u32)
+}
+
+fn linked_files(
+    pages: &[(String, String)],
+    sheets: &BTreeMap<String, String>,
+    writes: &BTreeMap<String, Vec<u8>>,
+    candidates: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    if candidates.is_empty() {
+        return BTreeSet::new();
+    }
+    let in_css = |key: &str, css: &str| -> Vec<String> {
+        reference_spans(css)
+            .into_iter()
+            .filter_map(|span| resolve(key, &css[span], candidates))
+            .collect()
+    };
+    pages
+        .par_iter()
+        .flat_map_iter(|(key, original)| {
+            let text = writes
+                .get(key)
+                .and_then(|bytes| std::str::from_utf8(bytes).ok())
+                .unwrap_or(original);
+            let doc = Doc::new(text);
+            let mut found = Vec::new();
+            for tag in doc.tags() {
+                found.extend(
+                    tag.attrs
+                        .iter()
+                        .filter(|attr| {
+                            matches!(
+                                attr.name,
+                                AttrName::Src | AttrName::DataSrc | AttrName::Href
+                            )
+                        })
+                        .filter_map(|attr| resolve(key, attr.value, candidates)),
+                );
+                if let (Element::Style, Some(body)) = (tag.element, &tag.body) {
+                    found.extend(in_css(key, &text[body.clone()]));
+                }
+            }
+            found
+        })
+        .chain(
+            sheets
+                .par_iter()
+                .flat_map_iter(|(key, css)| in_css(key, css)),
+        )
+        .collect()
 }
 
 fn mentioned_elsewhere(
