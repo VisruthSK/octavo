@@ -198,11 +198,7 @@ fn css_rewrites<'i>(
         }
         match &token {
             Token::Comment(text) => {
-                if strip_licenses
-                    || !(text.starts_with('!')
-                        || text.contains("@license")
-                        || text.contains("@preserve"))
-                {
+                if strip_licenses || !crate::css::is_legal_comment(text) {
                     edits.comments.push(start..parser.position().byte_index());
                 }
             }

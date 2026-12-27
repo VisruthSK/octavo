@@ -7,8 +7,8 @@ use clap::{
 use indicatif::{ProgressBar, ProgressStyle};
 use octavo::{
     Error as OctavoError, ImageEncoding, ImageFormat, Loaded, Mode, Options, Quality, Resources,
-    SiteKind, SiteReport, Transform, Tuning, Warning, audit_directory, embed_resources, optimize,
-    optimize_directory,
+    SiteChange, SiteKind, SiteReport, Transform, Tuning, Warning, audit_directory, embed_resources,
+    optimize, optimize_directory,
 };
 use std::{
     collections::{BTreeMap, HashSet},
@@ -604,14 +604,13 @@ fn site_table(report: &SiteReport) -> u64 {
             size(total.before.saturating_sub(total.after)),
         );
     }
-    by_kind
-        .values()
-        .map(|total| total.before.saturating_sub(total.after) as u64)
-        .sum()
+    let total = |bytes: fn(&SiteChange) -> u64| report.changes.iter().map(bytes).sum::<u64>();
+    total(|change| change.before).saturating_sub(total(|change| change.after))
 }
 
 fn site_kind_name(kind: SiteKind) -> &'static str {
     match kind {
+        SiteKind::Licenses => "licenses",
         SiteKind::Stylesheet => "stylesheets",
         SiteKind::Script => "scripts",
         SiteKind::Font => "fonts",
