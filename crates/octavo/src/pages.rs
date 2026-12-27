@@ -246,6 +246,6 @@ fn link(script: &Shareable, shared: &BTreeMap<String, String>) -> Option<Edit> {
             script.prefix.replace('"', "&quot;"),
         ),
         transform: Transform::MinifiedScript,
-        target: key.clone(),
+        target: key.as_str().into(),
     })
 }

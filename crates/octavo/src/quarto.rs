@@ -140,7 +140,7 @@ pub(crate) fn dead_libraries(
                 String::new()
             },
             transform: Transform::DeadLibrary,
-            target: lib.global.to_string(),
+            target: lib.global.into(),
         })
         .collect()
 }

@@ -608,7 +608,7 @@ pub(crate) fn stage(
                 span,
                 text,
                 transform: Transform::PrunedStylesheet,
-                target: tag.label().to_string(),
+                target: tag.label().into(),
             })
         })
         .filter(Edit::shrinks)
