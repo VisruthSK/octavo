@@ -17,6 +17,7 @@ All notable changes to this project are documented in this file. The format is b
 - `--lossy-images` prints a warning at the `exact` level, where it has no effect.
 - **Breaking:** the library has one function per job. `optimize(html, &options)` replaces `optimize(html, mode)` and `simplify(html, options)?.pack(mode)`, and `Options::mode` holds the level, so the options and the level can no longer disagree. `Options::new(mode)` gives the defaults for a level.
 - **Breaking:** `Options::tuning` takes a `Tuning` and replaces `Options::compression`. `Tuning::BALANCED` and `Tuning::MAXIMUM` replace `Compression::Balanced` and `Compression::Maximum`.
+- **Breaking:** `Options::cache` takes any `Cache` and replaces `Options::cache_directory`. `optimize` no longer touches the disk; the command line keeps its cache folder as before.
 - **Breaking:** `Applied::target` and the target of `Warning::OracleRejected` are text.
 - The `exact` level works on several cores, which makes it about twice as fast on pages with several fonts or images.
 - The default level is `exact`, in the command line and for `Mode::default()`. A plain `octavo page.html` now writes only provably equivalent changes; pass `--level serve` for the previous default. This includes directories, which accept `exact` and `serve`, and the result line names the level.

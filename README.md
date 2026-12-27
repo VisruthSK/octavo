@@ -321,7 +321,6 @@ use octavo::{Mode, Options, optimize};
 
 let mut options = Options::new(Mode::Archive);
 options.tuning.woff2_quality = 10;
-options.cache_directory = Some("fonts-cache".into());
 
 let out = optimize(&html, &options)?;
 println!("{} -> {} bytes", html.len(), out.html.len());
@@ -333,7 +332,7 @@ for warning in &out.warnings {
 }
 ```
 
-`Tuning::BALANCED` is the default and `Tuning::MAXIMUM` uses the slowest settings. A `Tuning` holds the three values from the table above.
+`Tuning::BALANCED` is the default and `Tuning::MAXIMUM` uses the slowest settings. A `Tuning` holds the three values from the table above. `optimize` reads and writes no files. To remember converted fonts between pages, implement `Cache` and set `Options::cache`; the command line does this with a folder.
 
 ## Verification
 
