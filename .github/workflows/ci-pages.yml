@@ -29,13 +29,15 @@ jobs:
           retention-days: 1
 
   measure:
-    name: ${{ matrix.pages }} pages
+    name: ${{ matrix.browser }} ${{ matrix.pages }} pages, run ${{ matrix.run }}
     needs: build
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        pages: [4, 8, 16]
+        browser: [chromium, firefox, webkit]
+        pages: [4, 8]
+        run: [1, 2]
     container:
       image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --init --ipc=host
@@ -43,6 +45,7 @@ jobs:
     env:
       HOME: /root
       OCTAVO_PAGES: ${{ matrix.pages }}
+      OCTAVO_BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,7 +72,7 @@ jobs:
           start=$SECONDS
           node verify/corpus.mjs --tier subset --browser --no-verdict-cache --no-capture-cache > run.log 2>&1 && status=0 || status=$?
           {
-            echo "### ${{ matrix.pages }} pages: $((SECONDS - start)) s, exit $status"
+            echo "### ${{ matrix.browser }} ${{ matrix.pages }} pages: $((SECONDS - start)) s, exit $status"
             grep -E "^\| (capture|compare)|documents at a time" run.log
           } | tee -a "$GITHUB_STEP_SUMMARY"
           [ $status -eq 0 ] || tail -30 run.log
