@@ -278,7 +278,7 @@ jobs:
       TIER: ${{ needs.plan.outputs.tier }}
       SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.engine_count }}
       OCTAVO_BROWSER: ${{ matrix.browser }}
-      OCTAVO_PAGES: 4
+      OCTAVO_PAGES: 8
       OCTAVO_CAPTURE_TRACE: ${{ inputs.filter == 'two-thousand-paragraphs' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v7
@@ -429,7 +429,7 @@ jobs:
       HOME: /root
       TIER: ${{ needs.plan.outputs.tier }}
       SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.linked_count }}
-      OCTAVO_PAGES: 4
+      OCTAVO_PAGES: 8
     steps:
       - uses: actions/checkout@v7
         with:
