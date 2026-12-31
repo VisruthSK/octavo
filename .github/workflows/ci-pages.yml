@@ -2,7 +2,7 @@ name: Page concurrency
 
 on:
   push:
-    branches: [ci-pages]
+    branches: [ci-warm]
 
 permissions:
   contents: read
@@ -29,14 +29,14 @@ jobs:
           retention-days: 1
 
   measure:
-    name: ${{ matrix.browser }} ${{ matrix.pages }} pages, run ${{ matrix.run }}
+    name: ${{ matrix.browser }} ${{ matrix.ref }}, run ${{ matrix.run }}
     needs: build
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-        pages: [4, 8]
+        ref: [main, warm-pages]
         run: [1, 2]
     container:
       image: mcr.microsoft.com/playwright:v1.66.1-noble
@@ -44,12 +44,13 @@ jobs:
     timeout-minutes: 90
     env:
       HOME: /root
-      OCTAVO_PAGES: ${{ matrix.pages }}
+      OCTAVO_PAGES: 4
       OCTAVO_BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: ${{ matrix.ref }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -72,7 +73,7 @@ jobs:
           start=$SECONDS
           node verify/corpus.mjs --tier subset --browser --no-verdict-cache --no-capture-cache > run.log 2>&1 && status=0 || status=$?
           {
-            echo "### ${{ matrix.browser }} ${{ matrix.pages }} pages: $((SECONDS - start)) s, exit $status"
+            echo "### ${{ matrix.browser }} ${{ matrix.ref }}: $((SECONDS - start)) s, exit $status"
             grep -E "^\| (capture|compare)|documents at a time" run.log
           } | tee -a "$GITHUB_STEP_SUMMARY"
           [ $status -eq 0 ] || tail -30 run.log
