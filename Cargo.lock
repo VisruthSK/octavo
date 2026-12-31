@@ -943,7 +943,7 @@ version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6225409de654789b8805a3bd1be932b01a1d5c826b09dfb2f3eb0a6fcd92ab4b"
 dependencies = [
- "gamut-core 4.0.0",
+ "gamut-core",
 ]
 
 [[package]]
@@ -958,17 +958,8 @@ version = "4.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e944c7ca78ab295edc40575e75ae05f37e06fb5ea88860f6afda82f66e01e37d"
 dependencies = [
- "gamut-core 4.0.0",
+ "gamut-core",
  "gamut-dsp",
-]
-
-[[package]]
-name = "gamut-core"
-version = "2.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b17c79c8672b675d538dceffda1dd5d00ba279cbcca4f75c7b4fa847741d5d31"
-dependencies = [
- "thiserror",
 ]
 
 [[package]]
@@ -992,7 +983,7 @@ version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9cdcd26a4d7d17752ed0c18e768de5838fa144cc64ef1bd61df6dfa9433f6d96"
 dependencies = [
- "gamut-core 4.0.0",
+ "gamut-core",
 ]
 
 [[package]]
@@ -1004,7 +995,7 @@ dependencies = [
  "gamut-bitstream",
  "gamut-codec-abi",
  "gamut-color",
- "gamut-core 4.0.0",
+ "gamut-core",
  "gamut-dsp",
  "gamut-riff",
 ]
@@ -1607,7 +1598,7 @@ dependencies = [
  "fast_image_resize",
  "flate2",
  "fontcull-skrifa",
- "gamut-core 2.0.1",
+ "gamut-core",
  "gamut-webp",
  "html-escape",
  "image",
