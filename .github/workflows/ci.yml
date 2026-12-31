@@ -212,4 +212,4 @@ jobs:
       - name: The library packages and builds on its own
         run: cargo publish --dry-run --locked -p octavo
       - name: The command line packages
-        run: cargo package --locked --no-verify -p octavo-cli
+        run: cargo package --locked --no-verify -p octavo -p octavo-cli

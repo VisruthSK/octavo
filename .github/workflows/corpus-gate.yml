@@ -26,7 +26,7 @@ jobs:
             echo "::error::No successful Corpus run on main for $COMMIT. Merge the release commit to main and let its full corpus run pass, then tag that commit."
             exit 1
           fi
-          full=$(gh api "repos/$REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name | test("checks \(full, shard"))] | length')
+          full=$(gh api "repos/$REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name | test("checks \\(full, shard"))] | length')
           if [ "$full" -eq 0 ]; then
             echo "::error::Corpus run $run did not run the full tier."
             exit 1
