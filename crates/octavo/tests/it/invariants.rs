@@ -338,6 +338,36 @@ fn a_font_that_maps_a_character_to_a_missing_glyph_is_kept_whole() {
     }
 }
 
+fn with_reversed_cmap_range(font: &[u8]) -> Vec<u8> {
+    let number = |at: usize, width: usize| {
+        font[at..at + width]
+            .iter()
+            .fold(0, |sum, byte| (sum << 8) | usize::from(*byte))
+    };
+    let cmap = (0..number(4, 2))
+        .map(|table| 12 + 16 * table)
+        .find(|&record| font[record..record + 4] == *b"cmap")
+        .map(|record| number(record + 8, 4))
+        .unwrap();
+    let ranges = (0..number(cmap + 2, 2))
+        .map(|record| cmap + number(cmap + 8 + 8 * record, 4))
+        .find(|&subtable| number(subtable, 2) == 12)
+        .unwrap();
+    let last = ranges + 16 + 12 * (number(ranges + 12, 4) - 1);
+    let mut bytes = font.to_vec();
+    bytes[last + 4..last + 8].fill(0);
+    bytes
+}
+
+#[test]
+fn a_font_with_a_reversed_cmap_range_is_kept_whole() {
+    let font = with_reversed_cmap_range(epaint_default_fonts::NOTO_EMOJI_REGULAR);
+    let html = real_font_page(&font);
+    for mode in MODES {
+        assert!(optimize(&html, &Options::new(mode)).is_ok(), "{mode}");
+    }
+}
+
 fn font_page(mime: &str, format: &str, font: &[u8]) -> String {
     page(
         &format!(
