@@ -123,11 +123,11 @@ pub(super) fn js_token_stream(original: &str, candidate: &str) -> bool {
             return false;
         }
         PlainStrings {
-            ast: oxc::ast::builder::AstBuilder::new(&first),
+            ast: oxc::ast::builder::AstBuilder::from_program(&first, &original.program),
         }
         .visit_program(&mut original.program);
         PlainStrings {
-            ast: oxc::ast::builder::AstBuilder::new(&second),
+            ast: oxc::ast::builder::AstBuilder::from_program(&second, &candidate.program),
         }
         .visit_program(&mut candidate.program);
         original.program.content_eq(&candidate.program)
