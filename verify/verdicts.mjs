@@ -40,8 +40,8 @@ export const verifierHash = (folder = folderOf()) => {
   return remembered;
 };
 
-export const verdictKey = ({ original, optimized, level, verifier, browser }) =>
-  sha256([original, optimized, level, verifier, browser].join("\n"));
+export const verdictKey = ({ original, optimized, level, verifier, browser, version }) =>
+  sha256([original, optimized, level, verifier, browser, version].join("\n"));
 
 export const shouldRevalidate = (key, percent) => {
   if (!Number.isFinite(percent) || percent < 0 || percent > 100) throw new RangeError("revalidate must be between 0 and 100");

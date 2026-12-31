@@ -319,7 +319,8 @@ jobs:
         with:
           path: corpus/.cache/captures
           key: ${{ needs.plan.outputs.captures }}
-      - uses: actions/cache/restore@v6
+      - if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
         with:
           path: shared-verdicts
           key: shared-verdicts-none
