@@ -22,6 +22,7 @@ use rayon::prelude::*;
 use read_fonts::{
     FontRef as Sfnt, TableProvider as SfntProvider,
     collections::IntSet,
+    tables::cmap::{Cmap, CmapSubtable},
     types::{GlyphId, NameId, Tag as SfntTag},
 };
 use skrifa::{FontRef, MetadataProvider, raw::TableProvider, string::StringId};
@@ -693,6 +694,18 @@ fn convert(
     })
 }
 
+fn has_reversed_range(cmap: &Cmap) -> bool {
+    cmap.encoding_records()
+        .iter()
+        .filter_map(|record| record.subtable(cmap.offset_data()).ok())
+        .any(|subtable| match subtable {
+            CmapSubtable::Format12(table) => table.groups().iter().any(|group| {
+                group.end_char_code().min(u32::from(char::MAX)) < group.start_char_code()
+            }),
+            _ => false,
+        })
+}
+
 fn can_be_subsetted(font: &Sfnt, chars: &HashSet<char>) -> bool {
     let Ok(maxp) = font.maxp() else {
         return false;
@@ -701,23 +714,27 @@ fn can_be_subsetted(font: &Sfnt, chars: &HashSet<char>) -> bool {
         .table_data(SfntTag::new(b"head"))
         .is_some_and(|head| head.len() >= HEAD_LENGTH);
     let glyphs = u32::from(maxp.num_glyphs());
-    let maps_to_missing_glyph = font
+    let cmaps: Vec<_> = font
         .cmap()
         .ok()
         .into_iter()
         .chain(font.dmap().ok().map(|dmap| dmap.as_cmap()))
-        .any(|cmap| {
-            cmap.encoding_records()
-                .iter()
-                .filter_map(|record| record.subtable(cmap.offset_data()).ok())
-                .any(|subtable| {
-                    chars.iter().any(|&c| {
-                        subtable
-                            .map_codepoint(c)
-                            .is_some_and(|glyph| glyph.to_u32() >= glyphs)
-                    })
+        .collect();
+    if cmaps.iter().any(has_reversed_range) {
+        return false;
+    }
+    let maps_to_missing_glyph = cmaps.iter().any(|cmap| {
+        cmap.encoding_records()
+            .iter()
+            .filter_map(|record| record.subtable(cmap.offset_data()).ok())
+            .any(|subtable| {
+                chars.iter().any(|&c| {
+                    subtable
+                        .map_codepoint(c)
+                        .is_some_and(|glyph| glyph.to_u32() >= glyphs)
                 })
-        });
+            })
+    });
     has_whole_head && !maps_to_missing_glyph
 }
 
