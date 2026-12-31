@@ -258,7 +258,7 @@ export async function runCorpus() {
   const levels = flag("levels", tier === "full" ? "exact,serve,portable,archive" : "exact,serve,archive").split(",");
   const filter = new RegExp(flag("filter", "."));
   const cores = cpus().length;
-  const jobs = Number(flag("jobs", Math.max(1, Math.floor(cores / 2))));
+  const jobs = Number(flag("jobs", cores));
   const threads = Math.max(1, Math.floor(cores / jobs));
   const browser = process.argv.includes("--browser");
   const self = process.argv.includes("--self");
@@ -305,7 +305,6 @@ export async function runCorpus() {
 
   const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-  const binaryVersion = (await run(["--version", ...octavoArgs])).stdout.trim();
   const costs = readCosts();
   const [shardPosition, shardCount] = flag("shard", "").split("/").map(Number);
   const shard = shardCount ? { index: shardPosition - 1, count: shardCount } : undefined;
@@ -476,7 +475,7 @@ export async function runCorpus() {
       const cachedEntries = [];
       for (const entry of entries) {
         const optimized = sha256(readFileSync(entry.output));
-        const key = verdictKey({ original: originalBytes, optimized, level: entry.level, verifier, browser: identity, version: binaryVersion });
+        const key = verdictKey({ original: originalBytes, optimized, level: entry.level, verifier, browser: identity });
         const started = process.hrtime.bigint();
         const verdict = verdictCache ? readVerdict(key) : null;
         timing.cached += Number(process.hrtime.bigint() - started) / 1e6;
