@@ -258,7 +258,7 @@ export async function runCorpus() {
   const levels = flag("levels", tier === "full" ? "exact,serve,portable,archive" : "exact,serve,archive").split(",");
   const filter = new RegExp(flag("filter", "."));
   const cores = cpus().length;
-  const jobs = Number(flag("jobs", Math.max(1, Math.floor(cores / 2))));
+  const jobs = Number(flag("jobs", cores));
   const threads = Math.max(1, Math.floor(cores / jobs));
   const browser = process.argv.includes("--browser");
   const self = process.argv.includes("--self");

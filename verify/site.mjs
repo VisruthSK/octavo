@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { basename, join, relative, resolve, sep } from "node:path";
 import { closeBrowser, verify } from "./verify.mjs";
 
 const walk = (directory) =>
@@ -20,7 +20,7 @@ export async function compareSite(original, optimized, { lossy = false, level } 
     const report = await verify(join(roots.original, page), optimizedPage, { roots, lossy, level });
     return report.flatMap(({ scenario, issues }) => issues.map((issue) => `${page}: ${scenario}: ${issue}`));
   }));
-  console.log(`${problems.filter((found) => !found.length).length} of ${pages.length} pages match`);
+  console.log(`${basename(optimized)}: ${problems.filter((found) => !found.length).length} of ${pages.length} pages match`);
   return problems.flat();
 }
 

@@ -43,7 +43,7 @@ async function check({ name, searches }, original, level) {
   const lossy = await optimize("lossy", "--level", "serve", "--lossy-images");
   const reencoded = reencodedImages(lossy).length - reencodedImages(original).length;
   if (reencoded) {
-    console.log(`${reencoded} images re-encoded`);
+    console.log(`${name}: ${reencoded} images re-encoded`);
     problems.push(...(await compareSite(original, lossy, { lossy: true, level })).map((problem) => `--lossy-images: ${problem}`));
   }
   return { reencoded, problems: problems.map((problem) => `${name}: ${problem}`) };
@@ -58,9 +58,8 @@ await browserIdentity();
 const originals = await Promise.all(selected.map(render));
 const problems = [];
 let reencoded = 0;
-for (const [index, site] of selected.entries()) {
-  console.log(site.name);
-  const result = await check(site, originals[index], level);
+const results = await Promise.all(selected.map((site, index) => check(site, originals[index], level)));
+for (const result of results) {
   problems.push(...result.problems);
   reencoded += result.reencoded;
 }
