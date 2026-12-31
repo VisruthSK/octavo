@@ -693,6 +693,27 @@ export function captureDeadline(context, timeoutMs = CAPTURE_TIMEOUT_MS, phase =
   };
 }
 
+const sparePages = new WeakMap();
+
+async function openPage(browser, options) {
+  const context = await browser.newContext(options);
+  const opened = (async () => {
+    await context.addInitScript({ content: `(${seedRandom})();(${trackTimers})();` });
+    return context.newPage();
+  })();
+  opened.catch(() => {});
+  return { context, opened };
+}
+
+export async function takePage(browser, options) {
+  const spares = sparePages.get(browser) ?? new Map();
+  sparePages.set(browser, spares);
+  const key = JSON.stringify(options);
+  const spare = spares.get(key);
+  spares.set(key, openPage(browser, options).catch(() => null));
+  return (await spare) ?? openPage(browser, options);
+}
+
 export async function loadDocument(page, file, root, entryPath) {
   const base = await realpath(root ?? dirname(file));
   const entry = root ? (entryPath ?? relative(base, resolve(file))).split(sep).map(encodeURIComponent).join("/") : "index.html";
@@ -860,7 +881,7 @@ export async function capture(
 ) {
   const pace = patient ? PATIENCE : 1;
   const scripted = scenario.javaScriptEnabled !== false;
-  const context = await browser.newContext({
+  const { context, opened } = await takePage(browser, {
     viewport: scenario.viewport,
     colorScheme: scenario.colorScheme,
     deviceScaleFactor: 1,
@@ -885,8 +906,7 @@ export async function capture(
   const deadline = captureDeadline(context, timeoutMs, () => phase);
   try {
     setPhase("install init scripts");
-    await context.addInitScript({ content: `(${seedRandom})();(${trackTimers})();` });
-    const page = await context.newPage();
+    const page = await opened;
     const errors = [];
     const requests = [];
     const network = trackNetwork(page, requests, linked || Boolean(root));
