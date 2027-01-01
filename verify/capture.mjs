@@ -94,6 +94,12 @@ function seedRandom() {
   };
 }
 
+function adoptStyle(css) {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+}
+
 const TIMERS = Symbol.for("octavo.timers");
 
 export const finishTransitions = (page) =>
@@ -886,6 +892,7 @@ export async function capture(
   try {
     setPhase("install init scripts");
     await context.addInitScript({ content: `(${seedRandom})();(${trackTimers})();` });
+    if (scripted && !scenario.motion) await context.addInitScript(adoptStyle, NO_MOTION);
     const page = await context.newPage();
     const errors = [];
     const requests = [];
